@@ -9,7 +9,12 @@
   // ---------- Estilo global de los gráficos ----------
   // Tipografía de la interfaz, ejes y grilla discretos, y popup chico y claro
   // que muestra solo lo que está bajo el mouse (no tapa el gráfico).
-  if (window.Chart) {
+  // MyGeotab carga su propio Chart.js (otra versión) en la misma página y puede pisar window.Chart después
+  // de que se cargó el add-in: se guarda una referencia a la nuestra (4.x) al cargar y se usa siempre esa.
+  const ChartJS = GI.ChartJS || (window.Chart && /^4\./.test(String(window.Chart.version || "")) ? window.Chart : null);
+  GI.ChartJS = ChartJS;
+  if (ChartJS) {
+    const Chart = ChartJS;
     Chart.defaults.font.family = "'Barlow', system-ui, sans-serif";
     Chart.defaults.font.size = 12.5;
     Chart.defaults.color = "#3c5164";
@@ -154,7 +159,8 @@
       const ms = (opts && opts.items) || [];
       if (!ms.length) return;
       const { ctx, chartArea, scales } = chart;
-      const x = scales.x;
+      const x = scales && scales.x;
+      if (!x || !chartArea) return;
       ctx.save();
       for (const m of ms) {
         const px = x.getPixelForValue(m.index);
@@ -191,7 +197,7 @@
           ...((config.options || {}).plugins || {}),
         },
       };
-      chart.current = new Chart(ref.current, cfg);
+      chart.current = new (GI.ChartJS || window.Chart)(ref.current, cfg);
       return () => { if (chart.current) { chart.current.destroy(); chart.current = null; } };
     }, [JSON.stringify(config.data), JSON.stringify((config.options || {}).plugins || {}), config.type]);
     return html`<div className="chart" style=${{ height: (height || 280) + "px" }}><canvas ref=${ref}></canvas></div>`;

@@ -3,7 +3,11 @@
 // Cada versión del add-in (la normal y la BETA) crea su propio GI y guarda
 // su propio React: si las dos se cargan en la misma página de MyGeotab no se
 // pisan entre sí (antes compartían GI y React y fallaba con el error #321).
-window.GI = { React: window.React, ReactDOM: window.ReactDOM, htm: window.htm };
+// Referencias propias a las librerías: MyGeotab carga en la misma página su propio Chart.js y Leaflet
+// (otras versiones) y puede pisar window.Chart / window.L después de que se cargó el add-in.
+window.GI = { React: window.React, ReactDOM: window.ReactDOM, htm: window.htm,
+  ChartJS: window.Chart && /^4\./.test(String(window.Chart.version || "")) ? window.Chart : null,
+  L: window.L || null };
 
 (function (GI) {
   "use strict";

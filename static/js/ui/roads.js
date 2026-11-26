@@ -2,6 +2,8 @@
 // tramo de ruta. Mapa + "dónde intervenir" + ruta en orden + franjas.
 (function (GI) {
   "use strict";
+  // Leaflet propio (MyGeotab carga otro Leaflet en la misma página y puede pisar window.L)
+  const L = GI.L || window.L;
   const React = GI.React;
   const { useState, useMemo, useEffect, useRef } = React;
   const html = GI.html;

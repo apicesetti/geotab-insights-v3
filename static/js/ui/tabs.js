@@ -11,6 +11,8 @@
 // - Todo lo que es una fila (vehículo, conductor) se puede abrir con un click.
 (function (GI) {
   "use strict";
+  // Leaflet propio (MyGeotab carga otro Leaflet en la misma página y puede pisar window.L)
+  const L = GI.L || window.L;
   const React = GI.React, ReactDOM = GI.ReactDOM;
   const { useState, useMemo, useEffect } = React;
   const html = GI.html;
