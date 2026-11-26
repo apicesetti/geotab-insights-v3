@@ -2,6 +2,8 @@
 // medidos por cumplimiento. Solo se pide el GPS de los viajes que pasan cerca de cada corredor.
 (function (GI) {
   "use strict";
+  // Leaflet propio (MyGeotab carga otro Leaflet en la misma página y puede pisar window.L)
+  const L = GI.L || window.L;
   const React = GI.React;
   const { useState, useMemo, useEffect, useRef } = React;
   const html = GI.html;
@@ -116,7 +118,7 @@
   function CorridorMap({ r }) {
     const ref = useRef(null), mapObj = useRef(null);
     useEffect(() => {
-      if (!ref.current || typeof L === "undefined") return;
+      if (!ref.current || !L) return;
       if (!mapObj.current) { mapObj.current = L.map(ref.current, { preferCanvas: true, scrollWheelZoom: false }); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(mapObj.current); }
       const m = mapObj.current;
       if (m._g) m.removeLayer(m._g);
