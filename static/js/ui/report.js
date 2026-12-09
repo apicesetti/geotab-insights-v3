@@ -19,18 +19,19 @@
       exec: "Resumen ejecutivo", inNumbers: "en números", trend: "Evolución de los últimos 3 meses", byType: "Evolución por tipo de infracción",
       per100: "cada 100 km", per10h: "cada 10 h de manejo", km: "Km recorridos", hours: "Horas de manejo", drivers: "Conductores activos", vehicles: "vehículos",
       collisions: "Colisiones y casi colisiones detectadas", rate100: "Infracciones cada 100 km", rate10: "Infracciones cada 10 h", graves: "Excesos de velocidad graves",
-      fatigue: "Jornadas con señales de fatiga", seatbelt: "Cinturón (eventos)", phone: "Uso de celular (cada 100 km)", infr: "Infracciones",
+      fatigue: "Jornadas con índice de fatiga alto", fatEv: "Eventos de fatiga (regla Fatiga)", fatEv100: "Eventos de fatiga cada 100 km",
+      ctxLim: "Jornadas fuera de los límites de jornada y descanso (contexto)", seatbelt: "Cinturón (eventos)", phone: "Uso de celular (cada 100 km)", infr: "Infracciones",
       indicator: "Indicador", variation: "Variación", vsPrev: "vs mes anterior", concentration: "Dónde se concentra el riesgo",
       golden: "Reglas de Oro de manejo (IOGP 459)", rule: "Regla", trendW: "Tendencia", better: "Mejora", worse: "Empeora", same: "Estable", noData: "Sin datos",
       gSeat: "Uso del cinturón", gPhone: "Sin celular al manejar", gSpeed: "Respetar la velocidad", gFat: "Descansado y alerta",
-      events: "Eventos", per100s: "Eventos cada 100 km", speedPer100: "Excesos cada 100 km", fatShare: "Jornadas con señales de fatiga",
+      events: "Eventos", per100s: "Eventos cada 100 km", speedPer100: "Excesos cada 100 km", fatShare: "Jornadas con índice de fatiga alto",
       focusDetail: "detalle y acciones", actions: "Acciones del área de seguridad y su resultado", action: "Acción", date: "Fecha", result: "Resultado (30 días antes vs después)",
       measuring: "En medición", coaching: "Coaching individual", coachRes: (a, b, c, d) => a + " medidos: " + b + " mejoraron, " + c + " igual, " + d + " empeoraron",
       noActions: "No hay hitos ni coachings registrados en el add-in para estos meses.", follow: "Conductores a seguir", driver: "Conductor", main: "Principal", status: "Estado",
       st: { asignado: "Coaching asignado", hecho: "Coaching hecho", reinc: "Reincidente", none: "Sin acción" },
       recog: "Reconocimiento", recogTxt: (n, z) => "<b>" + n + " conductores</b> manejaron más km que la mitad de la flota con un índice de riesgo menor al promedio." + (z ? " " + z + " de ellos sin ninguna infracción en los 3 meses." : ""),
       method: "Metodología",
-      methodTxt: "Infracciones según las reglas configuradas en MyGeotab, ponderadas por gravedad. Km y horas de manejo de los viajes registrados por el dispositivo GO (horas = vehículo en movimiento, sin ralentí). Tasas normalizadas por exposición (IOGP 365 §3.2: km como medida principal). Jornadas con señales de fatiga: descanso corto, jornada o manejo largo, manejo continuo sin pausa, madrugada, días seguidos, según los límites configurados en el add-in. Las colisiones son las detectadas por los dispositivos (no reemplazan el registro de incidentes).",
+      methodTxt: "Infracciones según las reglas configuradas en MyGeotab, ponderadas por gravedad. Km y horas de manejo de los viajes registrados por el dispositivo GO (horas = vehículo en movimiento, sin ralentí). Tasas normalizadas por exposición (IOGP 365 §3.2: km como medida principal). Fatiga: solo se consideran indicadores de fatiga el índice de fatiga alto (estimación del add-in según horas de trabajo, de descanso y horario) y los eventos generados por la regla de Fatiga. Los excesos a los límites de jornada y descanso (descanso corto, jornada o manejo largo, manejo continuo sin pausa, días seguidos) se informan como contexto: no implican que el conductor haya estado fatigado. Las colisiones son las detectadas por los dispositivos (no reemplazan el registro de incidentes).",
       partial: "mes en curso, hasta", source: "Fuente: MyGeotab · Elaborado por Ingeniero Jorge Cesetti SRL con Insights by Cesetti", page: "Página", of: "de",
       concTxt: (n, p, s, n0) => "<b>" + n + " conductores (" + p + "% de la flota)</b> generan el <b>" + s + "%</b> del riesgo del mes en foco" + (n0 != null ? " (en el primer mes del período eran " + n0 + ")." : "."),
       coachedTop: (a, b) => a + " de los " + b + " tienen coaching asignado o hecho.",
@@ -50,18 +51,19 @@
       exec: "Executive summary", inNumbers: "at a glance", trend: "Last 3 months", byType: "Trend by violation type",
       per100: "per 100 km", per10h: "per 10 driving hours", km: "Distance driven (km)", hours: "Driving hours", drivers: "Active drivers", vehicles: "vehicles",
       collisions: "Detected collisions and near misses", rate100: "Violations per 100 km", rate10: "Violations per 10 h", graves: "Severe speeding events",
-      fatigue: "Shifts with fatigue signals", seatbelt: "Seatbelt (events)", phone: "Phone use (per 100 km)", infr: "Violations",
+      fatigue: "Shifts with high fatigue index", fatEv: "Fatigue events (Fatigue rule)", fatEv100: "Fatigue events per 100 km",
+      ctxLim: "Shifts outside working and rest limits (context)", seatbelt: "Seatbelt (events)", phone: "Phone use (per 100 km)", infr: "Violations",
       indicator: "Indicator", variation: "Change", vsPrev: "vs previous month", concentration: "Where the risk is concentrated",
       golden: "Life-Saving Rules on driving (IOGP 459)", rule: "Rule", trendW: "Trend", better: "Improving", worse: "Worsening", same: "Stable", noData: "No data",
       gSeat: "I always wear a seatbelt", gPhone: "I do not use phones while driving", gSpeed: "I do not exceed the speed limit", gFat: "I am fit, rested and fully alert",
-      events: "Events", per100s: "Events per 100 km", speedPer100: "Speeding per 100 km", fatShare: "Shifts with fatigue signals",
+      events: "Events", per100s: "Events per 100 km", speedPer100: "Speeding per 100 km", fatShare: "Shifts with high fatigue index",
       focusDetail: "details and actions", actions: "Safety actions and their result", action: "Action", date: "Date", result: "Result (30 days before vs after)",
       measuring: "Being measured", coaching: "Individual coaching", coachRes: (a, b, c, d) => a + " measured: " + b + " improved, " + c + " unchanged, " + d + " worsened",
       noActions: "No milestones or coaching sessions recorded in the add-in for these months.", follow: "Drivers to follow up", driver: "Driver", main: "Main issue", status: "Status",
       st: { asignado: "Coaching assigned", hecho: "Coaching done", reinc: "Repeat offender", none: "No action yet" },
       recog: "Recognition", recogTxt: (n, z) => "<b>" + n + " drivers</b> drove more km than half of the fleet with a risk index below average." + (z ? " " + z + " of them had no violations in the 3 months." : ""),
       method: "Methodology",
-      methodTxt: "Violations according to the rules configured in MyGeotab, weighted by severity. Distance and driving hours from the trips recorded by the GO device (hours = vehicle moving, idling excluded). Rates normalised by exposure (IOGP 365 §3.2: km as the main normaliser). Shifts with fatigue signals: short rest, long shift or driving, continuous driving without a break, early-morning driving, consecutive days, using the limits configured in the add-in. Collisions are those detected by the devices (they do not replace the incident register).",
+      methodTxt: "Violations according to the rules configured in MyGeotab, weighted by severity. Distance and driving hours from the trips recorded by the GO device (hours = vehicle moving, idling excluded). Rates normalised by exposure (IOGP 365 §3.2: km as the main normaliser). Fatigue: only the high fatigue index (the add-in's estimate based on working hours, rest and time of day) and the events generated by the Fatigue rule are treated as fatigue indicators. Exceeding working and rest limits (short rest, long shift or driving, continuous driving without a break, consecutive days) is reported as context: it does not mean the driver was fatigued. Collisions are those detected by the devices (they do not replace the incident register).",
       partial: "month to date, up to", source: "Source: MyGeotab · Prepared by Ingeniero Jorge Cesetti SRL with Insights by Cesetti", page: "Page", of: "of",
       concTxt: (n, p, s, n0) => "<b>" + n + " drivers (" + p + "% of the fleet)</b> account for <b>" + s + "%</b> of the risk in the month in focus" + (n0 != null ? " (" + n0 + " in the first month of the period)." : "."),
       coachedTop: (a, b) => a + " of the " + b + " have coaching assigned or done.",
@@ -94,7 +96,7 @@
     const months = [mkAdd(focus, -2), mkAdd(focus, -1), focus];
     const lastKey = model.dayKeys[model.dayKeys.length - 1];
     const today = GI.dayKey(Date.now());
-    const M = months.map(mk => ({ mk, km: 0, dh: 0, n: 0, w: 0, ev: {}, drivers: new Set(), vehicles: new Set(), graves: 0, shifts: 0, fatShifts: 0,
+    const M = months.map(mk => ({ mk, km: 0, dh: 0, n: 0, w: 0, ev: {}, drivers: new Set(), vehicles: new Set(), graves: 0, shifts: 0, fatShifts: 0, ctxShifts: 0,
       partial: GI.dayKey(mkEnd(mk)) > lastKey || GI.dayKey(mkEnd(mk)) >= today, until: null }));
     const idx = new Map(months.map((mk, i) => [mk, i]));
     for (const dev of ids) {
@@ -126,14 +128,23 @@
       if (e.cat !== "velocidad" || e.sev !== "grave" || !ids.has(e.d)) continue;
       const i = idx.get(String(e.dk || "").slice(0, 7)); if (i != null) M[i].graves++;
     }
-    // jornadas con señales de fatiga (nivel medio o alto)
+    // jornadas con índice de fatiga alto (fatiga) y fuera de los límites de jornada y descanso (contexto)
     try {
       const sh = GI.buildShifts ? GI.buildShifts(model, ids, driverOk, {}).shifts : [];
-      for (const j of sh) { const i = idx.get(String(j.dk || "").slice(0, 7)); if (i == null) continue; M[i].shifts++; if (j.level === "alto" || j.level === "medio") M[i].fatShifts++; }
+      // Fatiga = índice de fatiga alto. Los límites de jornada y descanso son contexto (no implican fatiga).
+      const LIM = new Set(["larga", "manejo", "continuo", "descanso", "seguidos", "manejo24", "semana", "corte"]);
+      for (const j of sh) {
+        const i = idx.get(String(j.dk || "").slice(0, 7)); if (i == null) continue;
+        const sg = j.signals || [];
+        M[i].shifts++;
+        if (sg.some(x => x.key === "indice")) M[i].fatShifts++;
+        if (sg.some(x => LIM.has(x.key))) M[i].ctxShifts++;
+      }
     } catch (e) { console.warn("[Insights] informe: fatiga", e); }
     for (const x of M) {
       x.rate = x.km > 0 ? (x.n / x.km) * 100 : null; x.rateH = x.dh > 0 ? (x.n / x.dh) * 10 : null; x.risk = x.km > 0 ? (x.w / x.km) * 100 : null;
       x.fatPct = x.shifts ? (x.fatShifts / x.shifts) * 100 : null;
+      x.ctxPct = x.shifts ? (x.ctxShifts / x.shifts) * 100 : null;
       x.nDrivers = x.drivers.size; x.nVehicles = x.vehicles.size;
     }
     // Pareto del mes en foco y del primero
@@ -323,7 +334,7 @@ ${kpi(t.collisions, nf(f.ev.colision || 0), subV(p.ev.colision || 0, f.ev.colisi
 ${kpi(t.rate100, nf(f.rate, 2), sub(p.rate, f.rate, true))}
 ${kpi(t.rate10, nf(f.rateH, 2), sub(p.rateH, f.rateH, true))}
 ${kpi(t.graves, nf(f.graves), subV(p.graves, f.graves, true))}
-${kpi(t.fatigue, f.fatPct == null ? "–" : nf(f.fatPct, 1) + "%", f.fatPct != null && p.fatPct != null ? `<em class="${tone(f.fatPct - p.fatPct, true)}">${f.fatPct <= p.fatPct ? "▼" : "▲"}</em> ${esc(L === "en" ? "from" : "de")} ${nf(p.fatPct, 1)}%` : "")}
+${kpi(t.fatigue, f.fatPct == null ? "–" : nf(f.fatPct, 1) + "%", f.fatPct != null && p.fatPct != null ? `<em class="${tone(f.fatPct - p.fatPct, true)}">${f.fatPct < p.fatPct ? "▼" : f.fatPct > p.fatPct ? "▲" : "="}</em> ${esc(L === "en" ? "from" : "de")} ${nf(p.fatPct, 1)}%` : "")}
 </div>
 <h3>${esc(t.trend)}</h3>
 ${svgTrend(L, D)}
@@ -336,6 +347,8 @@ ${row(t.graves, x => x.graves, 0, true, "", true)}
 ${row(t.seatbelt, x => x.ev.cinturon || 0, 0, true, "", true)}
 ${row(t.phone, x => per100(x, "telefono"), 2, true)}
 ${row(t.fatigue, x => x.fatPct, 1, true, "%")}
+${row(t.fatEv, x => x.ev.fatiga || 0, 0, true, "", true)}
+${row(t.ctxLim, x => x.ctxPct, 1, null, "%")}
 </tbody></table>
 ${M.some(x => x.partial) ? `<p style="font-size:9.5px;color:#5b6d80;margin:4px 0 0">* ${esc(t.partial)} ${M.filter(x => x.partial).map(x => x.until ? new Date(x.until + "T00:00:00").toLocaleDateString(L === "en" ? "en-GB" : "es-AR") : "").join(", ")}</p>` : ""}
 ${foot(1)}
@@ -352,6 +365,7 @@ ${golden(t.gSeat, t.events, x => x.ev.cinturon || 0, 0)}
 ${golden(t.gPhone, t.per100s, x => per100(x, "telefono"), 2)}
 ${golden(t.gSpeed, t.speedPer100, x => per100(x, "velocidad"), 2)}
 ${golden(t.gFat, t.fatShare, x => x.fatPct, 1, "%")}
+${golden(t.gFat, t.fatEv100, x => per100(x, "fatiga"), 2)}
 </tbody></table>
 ${foot(2)}
 </div>
