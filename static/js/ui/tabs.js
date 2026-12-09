@@ -347,7 +347,8 @@
     // la selección la puede manejar la pestaña (para filtrar el resto de los cuadros)
     const sel = selP || selL, setSel = setSelP || setSelL;
     const [mode, setMode] = useState("count");
-    const [showKm, setShowKm] = useState(true);
+    // Exposición como línea de referencia (eje derecho): km, horas de manejo o ambas.
+    const [expo, setExpo] = useState("km");
     const [why, setWhy] = useState(false);
     useEffect(() => { setSel(s => (s.length ? s.filter(k => allKeys.includes(k)) : allKeys)); }, [allKeys.join()]);
     const active = riskCats.filter(c => sel.includes(c.key));
@@ -358,7 +359,9 @@
 
     const ev = halves(view, evSel);
     const km = halves(view, s => s.km);
+    const hrs = halves(view, s => s.drivingH || 0);
     const rate = halves(view, s => evSel(s) * 100, s => s.km);
+    const rateH = halves(view, s => evSel(s) * 10, s => s.drivingH || 0);
     const rw = changeWords(rate.ch, true), ew = changeWords(ev.ch, true), kw = changeWords(km.ch, false);
     const unit = GRAN_WORD[view.gran];
 
@@ -372,13 +375,15 @@
     const marks = { items: GI.milestoneMarks(view.milestones, S, view.gran) };
     const tipOne = { mode: "nearest", intersect: true };
     const per100 = (s, n) => (s.km > 0 ? GI.round((n / s.km) * 100, 3) : null);
+    const per10h = (s, n) => (s.drivingH > 0 ? GI.round((n / s.drivingH) * 10, 3) : null);
 
     let config;
-    if (mode === "rate") {
+    if (mode === "rate" || mode === "rateH") {
+      const f = mode === "rate" ? per100 : per10h;
       config = { type: "bar", data: { labels: S.map(s => s.label), datasets: stacks.map(st => ({
-        label: st.label, data: S.map(s => rateOf(s, per100(s, st.get(s)))), backgroundColor: st.color, borderColor: "#ffffff", borderWidth: { top: 2 }, borderRadius: 0, stack: "r" })) },
+        label: st.label, data: S.map(s => rateOf(s, f(s, st.get(s)))), backgroundColor: st.color, borderColor: "#ffffff", borderWidth: { top: 2 }, borderRadius: 0, stack: "r" })) },
         options: { interaction: tipOne, plugins: { legend: { display: false }, tooltip: tipOne, milestones: marks },
-          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, title: { display: true, text: "eventos cada 100 km" } } } } };
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, title: { display: true, text: mode === "rate" ? "eventos cada 100 km" : "eventos cada 10 h de manejo" } } } } };
     } else if (mode === "index") {
       // Un solo eje: ambas series indexadas a 100 en el primer período completo.
       const base = S.find(s => !s.partial && s.km > 0);
@@ -386,6 +391,7 @@
       const idx = (v, b) => (b > 0 ? GI.round((v / b) * 100, 1) : null);
       config = { type: "line", data: { labels: S.map(s => s.label), datasets: [
         { label: "Kilómetros", data: S.map(s => (s.partial ? null : idx(s.km, bKm))), borderColor: "#0078d3", backgroundColor: "#0078d3", tension: 0.3, spanGaps: true },
+        { label: "Horas de manejo", data: S.map(s => (s.partial ? null : idx(s.drivingH || 0, base ? base.drivingH || 0 : 0))), borderColor: "#00aa00", backgroundColor: "#00aa00", borderDash: [3, 3], tension: 0.3, spanGaps: true },
         { label: "Eventos", data: S.map(s => (s.partial ? null : idx(evSel(s), bEv))), borderColor: "#fe5a3f", backgroundColor: "#fe5a3f", tension: 0.3, spanGaps: true },
       ] }, options: { interaction: { mode: "index", intersect: false },
         plugins: { tooltip: { mode: "index", intersect: false, callbacks: { label: c => c.dataset.label + ": " + GI.fmtNum(c.parsed.y, 0) + " (base 100)" } }, milestones: marks },
@@ -397,19 +403,27 @@
           scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, title: { display: true, text: "eventos" } } } } };
     }
 
-    // Km recorridos como línea de referencia (eje derecho), a pedido.
-    if (showKm && mode !== "index") {
+    // Exposición como línea de referencia (eje derecho), a pedido: km, horas de manejo o ambas.
+    if ((expo === "km" || expo === "both") && mode !== "index") {
       config.data.datasets.push({ type: "line", label: "Km recorridos", data: S.map(s => (s.partial ? null : GI.round(s.km, 0))), yAxisID: "yKm",
         borderColor: "#25477b", backgroundColor: "#25477b", borderDash: [5, 4], tension: 0.3, spanGaps: true, pointRadius: 2, order: -1 });
       config.options.scales.yKm = { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "km" } };
     }
+    if ((expo === "hours" || expo === "both") && mode !== "index") {
+      config.data.datasets.push({ type: "line", label: "Horas de manejo", data: S.map(s => (s.partial ? null : GI.round(s.drivingH || 0, 0))), yAxisID: "yH",
+        borderColor: "#00aa00", backgroundColor: "#00aa00", borderDash: [2, 3], borderWidth: 2.5, pointStyle: "rectRot", tension: 0.3, spanGaps: true, pointRadius: 3, order: -2 });
+      config.options.scales.yH = { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "horas de manejo" } };
+    }
+    if (expo !== "none" && mode !== "index") config.options.plugins.legend = { display: true, position: "bottom", labels: { filter: it => it.text === "Km recorridos" || it.text === "Horas de manejo" } };
 
     const tag = !rw ? null : rw.tone === "good" ? "Mejora" : rw.tone === "bad" ? "Empeora" : "Estable";
     return html`<${Panel} title="Evolución de las infracciones"
-      hint="Eventos cada 100 km normaliza por lo recorrido: si las infracciones se mantienen y los km suben, la tasa baja y es una mejora. En 'Eventos vs km' ambas líneas arrancan en 100, así se compara cuánto creció cada una."
+      hint="Eventos cada 100 km (o cada 10 h de manejo) normaliza por la exposición: si las infracciones se mantienen y los km o las horas suben, la tasa baja y es una mejora. Cada 10 h refleja mejor la exposición donde se maneja mucho tiempo a baja velocidad (yacimiento, ciudad). En 'Eventos vs exposición' las líneas arrancan en 100, así se compara cuánto creció cada una. Horas de manejo = vehículo en movimiento, sin ralentí."
       actions=${html`<${Segmented} value=${mode} onChange=${setMode} options=${[
-        { value: "count", label: "Cantidad" }, { value: "rate", label: "Cada 100 km" }, { value: "index", label: "Eventos vs km" }]} />
-        ${mode !== "index" ? html`<label className="inline"><input type="checkbox" checked=${showKm} onChange=${e => setShowKm(e.target.checked)} /> Km recorridos (línea)</label>` : null}`}>
+        { value: "count", label: "Cantidad" }, { value: "rate", label: "Cada 100 km" }, { value: "rateH", label: "Cada 10 h" }, { value: "index", label: "Eventos vs exposición" }]} />
+        ${mode !== "index" ? html`<span className="inline small">Exposición:</span> <${Segmented} value=${expo} onChange=${setExpo} options=${[
+          { value: "none", label: "Ninguna" }, { value: "km", label: "Km" }, { value: "hours", label: "Horas" }, { value: "both", label: "Ambas" }]} />` : null}
+        ${GI.SafetyReportButton ? html`<${GI.SafetyReportButton} view=${view} />` : null}`}>
       <div className="catbar" role="group" aria-label="Categorías visibles">
         <button className="btn small" onClick=${() => setSel(allKeys)}>Todas</button>
         <button className="btn small" onClick=${() => setSel([])}>Ninguna</button>
@@ -422,7 +436,9 @@
         <div className="readouts compact inset">
           <${Kpi} label=${"Infracciones por " + unit} value=${n0(ev.b)} sub=${html`<${Delta} value=${ev.ch} goodWhenDown /> <span>${VS}</span>`} />
           <${Kpi} label=${"Km por " + unit} value=${n0(km.b)} sub=${html`<${Delta} value=${km.ch} /> <span>${VS}</span>`} />
-          <${Kpi} tone="accent" label="Infracciones cada 100 km" value=${n2(rate.b)} sub=${html`<${Delta} value=${rate.ch} goodWhenDown /> <span>${VS}</span>`} />
+          <${Kpi} label=${"Horas de manejo por " + unit} value=${n0(hrs.b) + " h"} sub=${html`<${Delta} value=${hrs.ch} /> <span>${VS}</span>`} />
+          ${mode === "rateH" ? html`<${Kpi} tone="accent" label="Infracciones cada 10 h de manejo" value=${n2(rateH.b)} sub=${html`<${Delta} value=${rateH.ch} goodWhenDown /> <span>${VS}</span>`} />`
+            : html`<${Kpi} tone="accent" label="Infracciones cada 100 km" value=${n2(rate.b)} sub=${html`<${Delta} value=${rate.ch} goodWhenDown /> <span>${VS}</span>`} />`}
         </div>
         ${rw ? html`<${Verdict} tone=${rw.tone} tag=${tag}>
           Los km ${kw ? (kw.tone === "flat" ? "se mantuvieron" : kw.word.replace("bajó", "bajaron").replace("subió", "subieron")) : "–"} y las infracciones ${ew ? (ew.tone === "flat" ? "se mantuvieron" : ew.word.replace("bajó", "bajaron").replace("subió", "subieron")) : "–"}:
@@ -683,21 +699,25 @@
         <${Kpi} label="Sin identificar" value=${n0(unknown ? unknown.km : 0)} unit="km" sub=${(unknown ? n0(unknown.events) : 0) + " infracciones sin conductor"} />
       </div>
       ${GI.MatrixPanel ? html`<${GI.MatrixPanel} view=${view} onDriver=${onDriver} />` : null}
-      <${Panel} title=${mode === "risk" ? "Conductores con más infracciones por km" : "Conductores con más ralentí"}
+      <${Panel} title=${mode === "risk" ? "Conductores con más infracciones por km" : mode === "drivingH" ? "Conductores con más horas de manejo" : mode === "km" ? "Conductores con más km" : "Conductores con más ralentí"}
         hint=${"Solo conductores con al menos " + minKm + " km, para que pocos km no distorsionen el índice. Filtrá por servicio para comparar corta con corta y larga con larga."}
         actions=${html`
-          <${Segmented} value=${mode} onChange=${setMode} options=${[{ value: "risk", label: "Más riesgosos" }, { value: "idleH", label: "Más ralentí" }]} />
+          <${Segmented} value=${mode} onChange=${setMode} options=${[{ value: "risk", label: "Más riesgosos" }, { value: "drivingH", label: "Más horas de manejo" }, { value: "km", label: "Más km" }, { value: "idleH", label: "Más ralentí" }]} />
           <select value=${svc} onChange=${e => setSvc(e.target.value)} aria-label="Servicio">
             <option value="">Todo servicio</option><option value="corta">Corta distancia</option><option value="larga">Larga distancia</option>
           </select>
-          <label className="inline">Km mínimos <input type="number" className="num-in" value=${minKm} onChange=${e => setMinKm(+e.target.value || 0)} /></label>`}>
+          <label className="inline">Km mínimos <input type="number" className="num-in" value=${minKm} onChange=${e => setMinKm(+e.target.value || 0)} /></label>
+          ${GI.DriversDownload ? html`<${GI.DriversDownload} view=${view} />` : null}`}>
         <${DataTable} rowKey=${r => r.id} rows=${rows} limit=${20} onRowClick=${r => onDriver(r.id)}
           defaultSort=${{ key: mode, dir: "desc" }} columns=${[
           { key: "name", label: "Conductor" },
           { key: "stype", label: "Servicio", fmt: r => GI.stypeLabel(r.stype) },
           { key: "km", label: "Km", align: "num", fmt: r => n0(r.km) },
+          { key: "drivingH", label: "Horas de manejo", align: "num", fmt: r => n0(r.drivingH) + " h", title: "Tiempo con el vehículo en movimiento (sin ralentí)" },
+          { key: "speed", label: "Vel. media", align: "num", value: r => (r.drivingH > 0 ? r.km / r.drivingH : null), fmt: r => (r.drivingH > 0 ? n0(r.km / r.drivingH) + " km/h" : "–") },
           { key: "risk", label: "Riesgo", align: "num", fmt: r => n2(r.risk), title: "Puntos cada 100 km" },
           { key: "events", label: "Infracciones", align: "num" },
+          { key: "per10h", label: "Cada 10 h", align: "num", value: r => (r.drivingH > 0 ? (r.events / r.drivingH) * 10 : null), fmt: r => (r.drivingH > 0 ? n2((r.events / r.drivingH) * 10) : "–"), title: "Infracciones cada 10 horas de manejo" },
           { key: "top", label: "Más frecuente", value: r => topCat(r.evByCat, view.settings), fmt: r => topCat(r.evByCat, view.settings) },
           { key: "idleH", label: "Ralentí", align: "num", fmt: r => html`${n1(r.idleH)} h <span className="muted small">${GI.fmtPct(r.idlePct)}</span>` },
           { key: "idleL", label: "Litros ralentí", align: "num", fmt: r => html`${n0(r.idleL)}${price ? html` <span className="muted small">${GI.fmtMoney(r.idleCost)}</span>` : ""}` },
@@ -1263,6 +1283,7 @@
       ${GI.DriverCoaching && !view.driverMode ? html`<${GI.DriverCoaching} view=${view} drv=${id} />` : null}
       <div className="readouts compact">
         <${Kpi} label="Km" value=${n0(r.km)} />
+        <${Kpi} label="Horas de manejo" value=${n0(r.drivingH)} unit="h" sub=${r.drivingH > 0 ? n0(r.km / r.drivingH) + " km/h de velocidad media" : null} />
         <${Kpi} label="Riesgo del período" value=${n2(r.risk)} unit="pts/100 km"
           sub=${lastFull ? html`<span>${lastFull.label}: <b>${n2(lastFull.risk)}</b></span>` : null}
           hint="Índice de riesgo promedio de todo el período cargado (infracciones ponderadas ÷ km × 100). Abajo, el valor real del último período completo." />
@@ -1276,7 +1297,10 @@
       <div className="grid-2">
         <div><h3>Infracciones cada 100 km</h3><${ChartView} height=${200} config=${withMarks(smallLine(s, "risk", "Riesgo", "pts/100 km", 2))} /></div>
         ${safety
-          ? html`<div><h3>Km recorridos</h3><${ChartView} height=${200} config=${withMarks(smallBars(s, "km", "Km", "km"))} /></div>`
+          ? html`<div><h3>Km y horas de manejo</h3><${ChartView} height=${200} config=${withMarks((() => { const c = smallBars(s, "km", "Km", "km");
+              c.data.datasets.push({ type: "line", label: "Horas de manejo", data: s.map(x => GI.round(x.dh || 0, 1)), yAxisID: "yH", borderColor: "#00aa00", backgroundColor: "#00aa00", borderDash: [3, 3], pointRadius: 2, tension: 0.3 });
+              c.options = { ...c.options, scales: { ...(c.options.scales || {}), yH: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "h" } } } };
+              return c; })())} /></div>`
           : html`<div><h3>Ralentí</h3><${ChartView} height=${200} config=${smallLine(s, "idlePct", "Ralentí", "% del tiempo", 1)} /></div>`}
         <div><h3>Por categoría</h3><${CatEventsTable} view=${view} rows=${evRows} filter=${id === "_unknown" ? { deviceIds: [...view.ids] } : { driverIds: [id] }} /></div>
         <div><h3>Vehículos que manejó</h3><${DataTable} rows=${vehicles} rowKey=${x => x.name} defaultSort=${{ key: "km", dir: "desc" }} columns=${[

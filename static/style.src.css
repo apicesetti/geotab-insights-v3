@@ -838,3 +838,6 @@ tr.ft-row-ident td { background: #fffaeb; }
 .cfg-iogp-keep { background: var(--canvas); border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 12px; }
 .good-text { color: #1d6b1d; font-weight: 500; }
 @media (max-width: 900px) { .cfg-iogp-row { grid-template-columns: minmax(0, 1fr) 100px; } .cfg-iogp-ref { grid-column: 1 / -1; } }
+
+/* ---------- Descargas de conductores ---------- */
+.dl-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
