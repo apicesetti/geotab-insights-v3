@@ -1427,3 +1427,8 @@
 
 /* ---------- Descargas de conductores ---------- */
 #gi3-root .dl-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- Fatiga: indicadores vs factores de contexto ---------- */
+#gi3-root .ft-sig.fat { background: #ffe8e3; color: #a3301b; border-color: #fe5a3f; font-weight: 500; }
+#gi3-root .ft-sig.ctx { background: var(--canvas); color: var(--text); border-color: var(--rule); }
+#gi3-root .ft-h { font-size: 14px; font-weight: 500; color: var(--accent); margin: 12px 0 4px; }

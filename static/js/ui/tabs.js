@@ -423,7 +423,7 @@
         { value: "count", label: "Cantidad" }, { value: "rate", label: "Cada 100 km" }, { value: "rateH", label: "Cada 10 h" }, { value: "index", label: "Eventos vs exposición" }]} />
         ${mode !== "index" ? html`<span className="inline small">Exposición:</span> <${Segmented} value=${expo} onChange=${setExpo} options=${[
           { value: "none", label: "Ninguna" }, { value: "km", label: "Km" }, { value: "hours", label: "Horas" }, { value: "both", label: "Ambas" }]} />` : null}
-        ${GI.SafetyReportButton ? html`<${GI.SafetyReportButton} view=${view} />` : null}`}>
+        ${GI.SafetyReportButton ? html`<${GI.SafetyReportButton} view=${view} cats=${sel} />` : null}`}>
       <div className="catbar" role="group" aria-label="Categorías visibles">
         <button className="btn small" onClick=${() => setSel(allKeys)}>Todas</button>
         <button className="btn small" onClick=${() => setSel([])}>Ninguna</button>

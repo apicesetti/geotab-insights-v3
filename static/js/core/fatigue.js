@@ -31,6 +31,7 @@
     { key: "francos", label: "Noche después de francos" },
     { key: "motor", label: "Descanso con motor en marcha" },
     { key: "lejos", label: "Descansos fuera de base" },
+    { key: "evento", label: "Eventos de fatiga" },
     { key: "indice", label: "Índice de fatiga alto" },
     { key: "ident", label: "Revisar identificación" },
   ];
@@ -410,9 +411,19 @@
         if (!knowsBase || (rs && rs.work)) j.signals = j.signals.filter(x => x.key !== "lejos");
         j.sim = sim;
         j.fiLevel = fiLevel(j.fiPeak, fz);
-        if (j.fiPeak >= fz.fi_high) j.signals.push({ key: "indice", w: 1, label: "Índice de fatiga alto", text: "el índice de fatiga estimado llegó a " + Math.round(j.fiPeak) + " a las " + new Date(j.fiPeakAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) + " (alto desde " + fz.fi_high + ")" });
-        j.score = GI.sum(j.signals, x => x.w);
-        j.level = j.score >= 3 ? "alto" : j.score === 2 ? "medio" : "bajo";
+        if (j.fiPeak >= fz.fi_high) j.signals.push({ key: "indice", w: 1, fat: true, label: "Índice de fatiga alto", text: "el índice de fatiga estimado llegó a " + Math.round(j.fiPeak) + " a las " + new Date(j.fiPeakAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) + " (alto desde " + fz.fi_high + ")" });
+        // Fatiga = índice de fatiga alto y eventos de la regla Fatiga. El resto (límites de jornada y descanso,
+        // madrugada, cambios de turno…) son factores de contexto: se muestran, pero no indican fatiga.
+        const fe = (j.cam || []).filter(e => e.cat === "fatiga");
+        j.fatEvents = fe.length;
+        if (fe.length) j.signals.push({ key: "evento", w: 1, fat: true, label: "Eventos de fatiga", text: fe.length + (fe.length === 1 ? " evento" : " eventos") + " de la regla Fatiga en la jornada (" + fe.slice(0, 4).map(e => new Date(e.t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })).join(", ") + (fe.length > 4 ? "…" : "") + ")" });
+        for (const x of j.signals) if (!x.fat && x.key !== "ident") x.ctx = true;
+        j.fatigue = j.signals.filter(x => x.fat);
+        j.factors = j.signals.filter(x => x.ctx);
+        const hiIdx = j.fiPeak >= fz.fi_high;
+        j.score = (hiIdx ? 1 : 0) + Math.min(fe.length, 2);
+        j.ctxScore = GI.sum(j.factors, x => x.w);
+        j.level = (hiIdx && fe.length) || fe.length >= 2 ? "alto" : hiIdx || fe.length ? "medio" : "bajo";
       }
       sims.set(drv, { sim, list, rs, next: nextShiftRisk(list, sim, fz, o.now, rs), rot: rotationSummary(list) });
     }

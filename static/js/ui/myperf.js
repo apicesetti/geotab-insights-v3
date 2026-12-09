@@ -54,7 +54,7 @@
           hint="Suma de tus infracciones (cada una por el peso de su categoría) cada 100 km. El ralentí no cuenta." />
         <${Kpi} label="Infracciones" value=${n0(tot.n)} sub=${html`<span>${n2((tot.n / tot.km) * 100)} cada 100 km</span>`} />
         <${Kpi} label="Ralentí" value=${GI.fmtPct(idlePct)} unit="del tiempo" sub=${html`<span>${b && b.idlePct != null ? "empresa: " + GI.fmtPct(b.idlePct) : "–"}</span>`} />
-        ${fat ? html`<${Kpi} label="Fatiga" value=${fat.level === "alta" ? "Alta" : fat.level === "media" ? "Media" : "Baja"} sub=${html`<span>${fat.flags} de 5 límites superados</span>`} />` : null}
+        ${fat ? html`<${Kpi} label="Límites de jornada" value=${fat.level === "alta" ? "Muchos" : fat.level === "media" ? "Algunos" : "Pocos"} sub=${html`<span>${fat.flags} de 5 límites superados</span>`} />` : null}
       </div>
       <div className="subnav"><${Segmented} value=${sec} onChange=${setSec} options=${[
         { value: "resumen", label: "Resumen" }, { value: "exposicion", label: "Horarios y tramos" }, { value: "fatiga", label: "Jornada y fatiga" }]} /></div>
