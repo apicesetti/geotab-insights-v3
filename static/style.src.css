@@ -811,3 +811,6 @@ tr.ft-row-ident td { background: #fffaeb; }
 .bad-text { color: #c2381f; font-weight: 500; }
 .hm-spotlist .hm-tramo-act .btn { display: inline-block; width: auto; border: 1px solid var(--rule-strong); background: var(--surface); padding: 3px 10px; min-height: 28px; font-weight: 500; }
 .hm-spotlist .hm-tramo-act .btn:hover { background: var(--sunken); }
+
+/* ---------- Descargas de conductores ---------- */
+.dl-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
