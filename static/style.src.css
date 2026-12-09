@@ -846,3 +846,5 @@ tr.ft-row-ident td { background: #fffaeb; }
 .ft-sig.fat { background: #ffe8e3; color: #a3301b; border-color: #fe5a3f; font-weight: 500; }
 .ft-sig.ctx { background: var(--canvas); color: var(--text); border-color: var(--rule); }
 .ft-h { font-size: 14px; font-weight: 500; color: var(--accent); margin: 12px 0 4px; }
+.ft-alert-why { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 4px 0 8px; }
+.cfg-rule-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }

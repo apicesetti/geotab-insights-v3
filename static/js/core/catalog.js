@@ -211,7 +211,7 @@
       // Gravedad de los excesos de velocidad: nivel por regla (leve | medio | grave; sin asignar = leve),
       // la duración sube un nivel, y opcionalmente pesa en el índice de riesgo.
       speed_sev: { levels: {}, up_leve_min: 5, up_medio_min: 5, weigh: false, mult: { leve: 1, medio: 1.5, grave: 2.5 } },
-      fatigue_alerts: { on: false, warn: 90, crit: 100, re_rise: 10, re_hours: 1, noanswer_min: 15, users: "", beep_sec: 20 },
+      fatigue_alerts: { on: false, fi_on: true, gf_on: true, desk: true, warn: 90, crit: 100, re_rise: 10, re_hours: 1, noanswer_min: 15, users: "", beep_sec: 20 },
       // Gravedad: ponderar cada infracción por su duración (opcional).
       severity: { by_duration: false, per_minute: 0.5, max: 3, long_minutes: 1 },
       ui: { default_period: "3m", default_granularity: "week", milestone_window_days: 28 },

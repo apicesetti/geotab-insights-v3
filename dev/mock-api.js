@@ -48,7 +48,7 @@
     ["RuleHarshBrakingId", "Harsh Braking", "Stock"], ["RuleJackrabbitStartsId", "Hard Acceleration", "Stock"],
     ["RuleHarshCorneringId", "Harsh Cornering", "Stock"], ["aPhone", "SRF_Uso del teléfono celular", "Custom"],
     ["aDist", "SRF_Conducción distraída", "Custom"], ["aCol", "SRF_Posible colisión", "Custom"],
-    ["aVel", "Exceso de velocidad - General", "Custom"], ["aYawn", "SRF_Yawn", "Custom"], ["aLane", "SRF_Lane departure", "Custom"], ["aRuta", "Desvío de Ruta", "Custom"],
+    ["aVel", "Exceso de velocidad - General", "Custom"], ["aYawn", "SRF_Yawn", "Custom"], ["RuleDriverFatigueId", "Driver Fatigue", "Stock"], ["aLane", "SRF_Lane departure", "Custom"], ["aRuta", "Desvío de Ruta", "Custom"],
     ["aDummy", "Dummy Rule 0HNO1QCE7S0R2:00000087", "Custom"], ["aTest", "[TEST]Dentro TIL-TZ-TASA", "Custom"],
     ["RuleApplicationExceptionId", "**Application Exception", "Stock"],
     ...Array.from({ length: 300 }, (_, i) => ["azs" + i, "Zona " + i, "ZoneStop"]),
@@ -191,7 +191,7 @@
         if (day % 4 === 1) trips.push({ id: "t" + (++tid), device: { id: dev.id }, driver: { id: nd.id }, start: new Date(t + 4 * H).toISOString(), stop: new Date(t + 4 * H + 180000).toISOString(),
           distance: 0, drivingDuration: dur(0.05), idlingDuration: dur(0.02), stopPoint: { x: -60.2, y: -33.6 }, _a: zc.zCam }); // encendió el camión durante el descanso
         if (day % 3 !== 0) exceptions.push({ id: "e" + (++eid), rule: { id: "RuleIdlingId" }, device: { id: dev.id }, driver: { id: nd.id }, activeFrom: new Date(t + 0.3 * H).toISOString(), duration: dur(5.5), state: "ExceptionEventStateValidId" });
-        if (day % 2 === 0) { const c = base.getTime() + 27.2 * H; ["aYawn", "aLane", "aYawn", "aYawn"].forEach((r, i) => addEv(dev, nd, c + i * 13 * 60000, r)); }
+        if (day % 2 === 0) { const c = base.getTime() + 27.2 * H; ["RuleDriverFatigueId", "aLane", "aYawn", "aYawn"].forEach((r, i) => addEv(dev, nd, c + i * 13 * 60000, r)); }
       }
     }
     // Relevo 24 h (como el 1871 de tsbsa): Marchan de noche (17 → 06) y Vejar de día (06 → 17).

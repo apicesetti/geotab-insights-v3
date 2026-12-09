@@ -755,6 +755,16 @@
     return wins.map(w => _dcCache.get(keyOf(w)) || []);
   }
 
+  // Eventos recientes de unas reglas (fatiga detectada por cámara) para las alertas en vivo.
+  async function loadRecentRuleEvents(api, ruleIds, hours) {
+    if (!ruleIds || !ruleIds.length) return [];
+    const from = new Date(Date.now() - hours * 3600000).toISOString();
+    const res = await api.multiCall(ruleIds.map(id => ["Get", { typeName: "ExceptionEvent", resultsLimit: 5000, search: { ruleSearch: { id }, fromDate: from } }]));
+    const out = [];
+    (res || []).forEach((list, i) => { for (const x of list || []) { const r = GI.idOf(x.driver); out.push({ t: new Date(x.activeFrom).getTime(), d: GI.idOf(x.device), drv: r && r !== "UnknownDriverId" && r !== "NoDriverId" ? r : null, rule: ruleIds[i] }); } });
+    return out.sort((a, b) => a.t - b.t);
+  }
+
   async function loadDriveStatus(api) {
     const recs = (await api.call("Get", { typeName: "DeviceStatusInfo",
       propertySelector: { fields: ["device", "driver", "isDriving", "isDeviceCommunicating", "currentStateDuration", "dateTime"], isIncluded: true } })) || [];
@@ -855,6 +865,7 @@
   }
 
   Object.assign(GI, {
+    loadRecentRuleEvents,
     loadRuleLimits, loadEventSpeed, loadCameras, loadAllCameras, surfsightToken, surfsightLenses, surfsightConsumption, loadRecentTrips, loadDriveStatus, loadDriverChanges, loadDriverChangesWindows,
     loadCatalogs, loadZones, loadZoneTypes, loadPeriod, loadFuel, loadEventLocations, loadTrace, clearCache,
     _idbGetMany: idbGetMany, _idbPutMany: idbPutMany,

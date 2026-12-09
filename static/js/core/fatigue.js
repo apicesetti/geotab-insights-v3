@@ -16,10 +16,11 @@
 //   semana      horas de jornada en 7 días > max_work_7d, o en 14 días > max_work_14d
 //   corte       más de max_days_row días sin un descanso continuo de break_after_row h
 //   tarde       ≥ 30 min de manejo entre las 15 y las 17 h (bajo circadiano de la tarde; señal leve, vale ½)
-//   (los eventos de cámara —bostezo, distracción, salida de carril— NO son
-//   señales: bostezar no prueba cansancio. Se muestran como contexto y se usan
-//   para validar si el índice anticipa esos eventos.)
-// Nivel: alto con 3 señales o más, medio con 2.
+//   Fatiga = índice de fatiga alto y fatiga detectada por cámara (por defecto la
+//   regla Driver Fatigue de GO Focus; se elige en Configuración → Fatiga). Los
+//   bostezos (GO Focus o Surfsight) y el resto de las señales son factores de
+//   contexto: no prueban cansancio.
+// Nivel: alto con fatiga detectada por cámara, medio con índice de fatiga alto.
 (function (GI) {
   "use strict";
   const H = 3600000, MIN = 60000;
@@ -40,7 +41,8 @@
     { key: "francos", label: "Noche después de francos" },
     { key: "motor", label: "Descanso con motor en marcha" },
     { key: "lejos", label: "Descansos fuera de base" },
-    { key: "evento", label: "Eventos de fatiga" },
+    { key: "evento", label: "Fatiga detectada por cámara" },
+    { key: "bostezo", label: "Bostezos (cámara)" },
     { key: "indice", label: "Índice de fatiga alto" },
     { key: "ident", label: "Revisar identificación" },
   ];
@@ -306,8 +308,15 @@
     return by;
   }
 
+  // Reglas de cámara que detectan fatiga (no bostezos): por defecto Driver Fatigue de GO Focus.
+  const FATIGUE_RULES_DEFAULT = ["RuleDriverFatigueId"];
+  function fatigueRules(settings) {
+    const r = settings && settings.fatigue && settings.fatigue.fatigue_rules;
+    return new Set(Array.isArray(r) ? r : FATIGUE_RULES_DEFAULT);
+  }
   function buildShifts(model, ids, driverOk, opts) {
     const fz = fatigueLimits(model.settings);
+    const FR = fatigueRules(model.settings);
     useParams(fz.P);
     const o = Object.assign({ now: Date.now() }, opts || {});
     // ralentí por vehículo (reglas de ralentí con duración): para ver si descansó con el motor en marcha
@@ -501,18 +510,22 @@
         j.sim = sim;
         j.fiLevel = fiLevel(j.fiPeak, fz);
         if (j.fiPeak >= fz.fi_high) j.signals.push({ key: "indice", w: 1, fat: true, label: "Índice de fatiga alto", text: "el índice de fatiga estimado llegó a " + Math.round(j.fiPeak) + " a las " + new Date(j.fiPeakAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) + " (alto desde " + fz.fi_high + ")" });
-        // Fatiga = índice de fatiga alto y eventos de la regla Fatiga. El resto (límites de jornada y descanso,
-        // madrugada, cambios de turno…) son factores de contexto: se muestran, pero no indican fatiga.
-        const fe = (j.cam || []).filter(e => e.cat === "fatiga");
-        j.fatEvents = fe.length;
-        if (fe.length) j.signals.push({ key: "evento", w: 1, fat: true, label: "Eventos de fatiga", text: fe.length + (fe.length === 1 ? " evento" : " eventos") + " de la regla Fatiga en la jornada (" + fe.slice(0, 4).map(e => new Date(e.t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })).join(", ") + (fe.length > 4 ? "…" : "") + ")" });
+        // Fatiga = índice de fatiga alto y fatiga detectada por cámara (GO Focus). Los bostezos y el resto
+        // (límites de jornada y descanso, madrugada, cambios de turno…) son factores de contexto.
+        const hm = t => new Date(t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+        const fe = (j.cam || []).filter(e => e.cat === "fatiga" && FR.has(e.rule));
+        const yw = (j.cam || []).filter(e => e.cat === "fatiga" && !FR.has(e.rule));
+        j.fatEvents = fe.length; j.fatAt = fe.map(e => e.t);
+        if (fe.length) j.signals.push({ key: "evento", w: 1, fat: true, label: "Fatiga detectada por cámara", text: fe.length + (fe.length === 1 ? " detección" : " detecciones") + " de fatiga de la cámara en la jornada (" + fe.slice(0, 4).map(e => hm(e.t)).join(", ") + (fe.length > 4 ? "…" : "") + ")" });
+        if (yw.length) j.signals.push({ key: "bostezo", w: 1, label: "Bostezos (cámara)", text: yw.length + (yw.length === 1 ? " bostezo o frotarse los ojos" : " bostezos o frotarse los ojos") + " (" + yw.slice(0, 4).map(e => hm(e.t)).join(", ") + (yw.length > 4 ? "…" : "") + "): no implican fatiga" });
         for (const x of j.signals) if (!x.fat && x.key !== "ident") x.ctx = true;
         j.fatigue = j.signals.filter(x => x.fat);
         j.factors = j.signals.filter(x => x.ctx);
         const hiIdx = j.fiPeak >= fz.fi_high;
         j.score = (hiIdx ? 1 : 0) + Math.min(fe.length, 2);
         j.ctxScore = GI.sum(j.factors, x => x.w);
-        j.level = (hiIdx && fe.length) || fe.length >= 2 ? "alto" : hiIdx || fe.length ? "medio" : "bajo";
+        // nivel: alto con fatiga detectada por cámara; medio con índice alto
+        j.level = fe.length ? "alto" : hiIdx ? "medio" : "bajo";
       }
       sims.set(drv, { sim, list, rs, next: nextShiftRisk(list, sim, fz, o.now, rs), rot: rotationSummary(list) });
     }
@@ -617,25 +630,29 @@
 
 
   // ---------- Alertas con intervención obligatoria ----------
-  const ALERT_DEFAULT = { on: false, warn: 90, crit: 100, re_rise: 10, re_hours: 1, noanswer_min: 15, users: "", beep_sec: 20 };
+  const ALERT_DEFAULT = { on: false, fi_on: true, gf_on: true, desk: true, warn: 90, crit: 100, re_rise: 10, re_hours: 1, noanswer_min: 15, users: "", beep_sec: 20 };
   function alertConfig(settings) { return Object.assign({}, ALERT_DEFAULT, (settings && settings.fatigue_alerts) || {}); }
   const ALERT_RANK = { alerta: 1, critica: 2 };
   // items: conductores en jornada [{ drv, key, F, ... }]; acks: intervenciones registradas
   // [{ drv, key, level, F, at, action }]. Devuelve los que requieren intervención, críticos primero.
   // Después de una intervención se vuelve a avisar si sube de nivel, si el índice sube re_rise puntos,
   // si pasan re_hours horas o, si no contestó, a los noanswer_min minutos.
+  // Disparan una alerta: índice de fatiga desde warn (crítica desde crit) y fatiga detectada por la
+  // cámara GO Focus en la jornada (siempre crítica). it.fev: horas de esas detecciones.
   function alertsDue(items, acks, cfg, now) {
     const out = [];
     for (const it of items) {
-      const level = it.F >= cfg.crit ? "critica" : it.F >= cfg.warn ? "alerta" : null;
+      const fev = cfg.gf_on !== false ? it.fev || [] : [];
+      const fi = cfg.fi_on !== false ? (it.F >= cfg.crit ? "critica" : it.F >= cfg.warn ? "alerta" : null) : null;
+      const level = fev.length ? "critica" : fi;
       if (!level) continue;
       const last = acks.filter(a => a.drv === it.drv && a.key === it.key).sort((a, b) => b.at - a.at)[0];
       if (last) {
-        const again = last.action === "nocontesta" ? now - last.at >= cfg.noanswer_min * MIN
-          : ALERT_RANK[level] > (ALERT_RANK[last.level] || 0) || it.F >= last.F + cfg.re_rise || now - last.at >= cfg.re_hours * H;
+        const again = fev.some(t => t > last.at) || (last.action === "nocontesta" ? now - last.at >= cfg.noanswer_min * MIN
+          : ALERT_RANK[level] > (ALERT_RANK[last.level] || 0) || (fi && it.F >= last.F + cfg.re_rise) || now - last.at >= cfg.re_hours * H);
         if (!again) continue;
       }
-      out.push({ ...it, level, last: last || null });
+      out.push({ ...it, level, fev, byIndex: !!fi, last: last || null });
     }
     return out.sort((a, b) => ALERT_RANK[b.level] - ALERT_RANK[a.level] || b.F - a.F);
   }
@@ -955,5 +972,5 @@
     for (const h of (o && o.others) || []) if (h.drv && !out.has(h.drv)) out.set(h.drv, { drv: h.drv, why: "habito", h });
     return [...out.values()];
   }
-  Object.assign(GI, { identInfer, distKm, commGap, alertsDue, alertConfig, ALERT_DEFAULT, rosterOf, projectIndex, FI_DEFAULT, FI_BANDS, fiExposure, poissonFit, calibrateIndex, FATIGUE_SIGNALS: SIGNALS, FATIGUE_DEFAULT, IOGP365, iogpStatus, iogpChanges, applyIogp, FATIGUE_CAM_CATS: CAM_CATS, buildShifts, isMicro, shiftProgress, liveTrips, fatigueLimits, fiLevel, openShiftIndex, nextShiftRisk, _fat: { overlapHours, nightFrac, circ, fiWork, fiRest, simulateDriver, habitual } });
+  Object.assign(GI, { fatigueRules, FATIGUE_RULES_DEFAULT, identInfer, distKm, commGap, alertsDue, alertConfig, ALERT_DEFAULT, rosterOf, projectIndex, FI_DEFAULT, FI_BANDS, fiExposure, poissonFit, calibrateIndex, FATIGUE_SIGNALS: SIGNALS, FATIGUE_DEFAULT, IOGP365, iogpStatus, iogpChanges, applyIogp, FATIGUE_CAM_CATS: CAM_CATS, buildShifts, isMicro, shiftProgress, liveTrips, fatigueLimits, fiLevel, openShiftIndex, nextShiftRisk, _fat: { overlapHours, nightFrac, circ, fiWork, fiRest, simulateDriver, habitual } });
 })(window.GI);

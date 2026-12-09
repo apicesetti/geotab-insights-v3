@@ -19,10 +19,10 @@
       exec: "Resumen ejecutivo", inNumbers: "en números", trend: "Evolución de los últimos 3 meses", byType: "Evolución por tipo de infracción",
       per100: "cada 100 km", per10h: "cada 10 h de manejo", km: "Km recorridos", hours: "Horas de manejo", drivers: "Conductores activos", vehicles: "vehículos",
       collisions: "Colisiones y casi colisiones detectadas", rate100: "Infracciones cada 100 km", rate10: "Infracciones cada 10 h", graves: "Excesos de velocidad graves",
-      fatigue: "Jornadas con índice de fatiga alto", fatEv: "Eventos de fatiga (regla Fatiga)", fatEv100: "Eventos de fatiga cada 100 km",
+      fatigue: "Jornadas con índice de fatiga alto", fatEv: "Fatiga detectada por cámara GO Focus", fatEv100: "Fatiga detectada por GO Focus cada 100 km",
       ctxLim: "Jornadas fuera de los límites de jornada y descanso (contexto)", seatbelt: "Cinturón (eventos)", phone: "Uso de celular (cada 100 km)", infr: "Infracciones",
       indicator: "Indicador", variation: "Variación", vsPrev: "vs mes anterior", concentration: "Dónde se concentra el riesgo",
-      golden: "Reglas de Oro de manejo (IOGP 459)", rule: "Regla", trendW: "Tendencia", better: "Mejora", worse: "Empeora", same: "Estable", noData: "Sin datos",
+      golden: "Reglas de Oro de manejo (IOGP 365)", rule: "Regla", trendW: "Tendencia", better: "Mejora", worse: "Empeora", same: "Estable", noData: "Sin datos",
       gSeat: "Uso del cinturón", gPhone: "Sin celular al manejar", gSpeed: "Respetar la velocidad", gFat: "Descansado y alerta",
       events: "Eventos", per100s: "Eventos cada 100 km", speedPer100: "Excesos cada 100 km", fatShare: "Jornadas con índice de fatiga alto",
       focusDetail: "detalle y acciones", actions: "Acciones del área de seguridad y su resultado", action: "Acción", date: "Fecha", result: "Resultado (30 días antes vs después)",
@@ -31,7 +31,7 @@
       st: { asignado: "Coaching asignado", hecho: "Coaching hecho", reinc: "Reincidente", none: "Sin acción" },
       recog: "Reconocimiento", recogTxt: (n, z) => "<b>" + n + " conductores</b> manejaron más km que la mitad de la flota con un índice de riesgo menor al promedio." + (z ? " " + z + " de ellos sin ninguna infracción en los 3 meses." : ""),
       method: "Metodología",
-      methodTxt: "Infracciones según las reglas configuradas en MyGeotab, ponderadas por gravedad. Km y horas de manejo de los viajes registrados por el dispositivo GO (horas = vehículo en movimiento, sin ralentí). Tasas normalizadas por exposición (IOGP 365, sección 3.2: km como medida principal). Fatiga: solo se consideran indicadores de fatiga el índice de fatiga alto (estimación del add-in según horas de trabajo, de descanso y horario) y los eventos generados por la regla de Fatiga. Los excesos a los límites de jornada y descanso (descanso corto, jornada o manejo largo, manejo continuo sin pausa, días seguidos) se informan como contexto: no implican que el conductor haya estado fatigado. Las colisiones son las detectadas por los dispositivos (no reemplazan el registro de incidentes).",
+      methodTxt: "Infracciones según las reglas configuradas en MyGeotab, ponderadas por gravedad. Km y horas de manejo de los viajes registrados por el dispositivo GO (horas = vehículo en movimiento, sin ralentí). Tasas normalizadas por exposición (IOGP 365, sección 3.2: km como medida principal). Fatiga: solo se consideran indicadores de fatiga el índice de fatiga alto (estimación del add-in según horas de trabajo, de descanso y horario) y la fatiga detectada por las cámaras GO Focus (regla Driver Fatigue). Los bostezos (GO Focus o Surfsight) no implican fatiga y no se cuentan. Los excesos a los límites de jornada y descanso (descanso corto, jornada o manejo largo, manejo continuo sin pausa, días seguidos) se informan como contexto: no implican que el conductor haya estado fatigado. Las colisiones son las detectadas por los dispositivos (no reemplazan el registro de incidentes).",
       partial: "mes en curso, hasta", included: "Infracciones incluidas", allCats: "todas las categorías de riesgo", source: "Fuente: MyGeotab · Elaborado por Ingeniero Jorge Cesetti SRL con Insights by Cesetti", page: "Página", of: "de",
       concTxt: (n, p, s, n0) => "<b>" + n + " conductores (" + p + "% de la flota)</b> generan el <b>" + s + "%</b> del riesgo del mes en foco" + (n0 != null ? " (en el primer mes del período eran " + n0 + ")." : "."),
       coachedTop: (a, b) => a + " de los " + b + " tienen coaching asignado o hecho.",
@@ -51,10 +51,10 @@
       exec: "Executive summary", inNumbers: "at a glance", trend: "Last 3 months", byType: "Trend by violation type",
       per100: "per 100 km", per10h: "per 10 driving hours", km: "Distance driven (km)", hours: "Driving hours", drivers: "Active drivers", vehicles: "vehicles",
       collisions: "Detected collisions and near misses", rate100: "Violations per 100 km", rate10: "Violations per 10 h", graves: "Severe speeding events",
-      fatigue: "Shifts with high fatigue index", fatEv: "Fatigue events (Fatigue rule)", fatEv100: "Fatigue events per 100 km",
+      fatigue: "Shifts with high fatigue index", fatEv: "Fatigue detected by GO Focus camera", fatEv100: "GO Focus fatigue detections per 100 km",
       ctxLim: "Shifts outside working and rest limits (context)", seatbelt: "Seatbelt (events)", phone: "Phone use (per 100 km)", infr: "Violations",
       indicator: "Indicator", variation: "Change", vsPrev: "vs previous month", concentration: "Where the risk is concentrated",
-      golden: "Life-Saving Rules on driving (IOGP 459)", rule: "Rule", trendW: "Trend", better: "Improving", worse: "Worsening", same: "Stable", noData: "No data",
+      golden: "Life-Saving Rules on driving (IOGP 365)", rule: "Rule", trendW: "Trend", better: "Improving", worse: "Worsening", same: "Stable", noData: "No data",
       gSeat: "I always wear a seatbelt", gPhone: "I do not use phones while driving", gSpeed: "I do not exceed the speed limit", gFat: "I am fit, rested and fully alert",
       events: "Events", per100s: "Events per 100 km", speedPer100: "Speeding per 100 km", fatShare: "Shifts with high fatigue index",
       focusDetail: "details and actions", actions: "Safety actions and their result", action: "Action", date: "Date", result: "Result (30 days before vs after)",
@@ -63,7 +63,7 @@
       st: { asignado: "Coaching assigned", hecho: "Coaching done", reinc: "Repeat offender", none: "No action yet" },
       recog: "Recognition", recogTxt: (n, z) => "<b>" + n + " drivers</b> drove more km than half of the fleet with a risk index below average." + (z ? " " + z + " of them had no violations in the 3 months." : ""),
       method: "Methodology",
-      methodTxt: "Violations according to the rules configured in MyGeotab, weighted by severity. Distance and driving hours from the trips recorded by the GO device (hours = vehicle moving, idling excluded). Rates normalised by exposure (IOGP 365, section 3.2: km as the main normaliser). Fatigue: only the high fatigue index (the add-in's estimate based on working hours, rest and time of day) and the events generated by the Fatigue rule are treated as fatigue indicators. Exceeding working and rest limits (short rest, long shift or driving, continuous driving without a break, consecutive days) is reported as context: it does not mean the driver was fatigued. Collisions are those detected by the devices (they do not replace the incident register).",
+      methodTxt: "Violations according to the rules configured in MyGeotab, weighted by severity. Distance and driving hours from the trips recorded by the GO device (hours = vehicle moving, idling excluded). Rates normalised by exposure (IOGP 365, section 3.2: km as the main normaliser). Fatigue: only the high fatigue index (the add-in's estimate based on working hours, rest and time of day) and fatigue detected by GO Focus cameras (Driver Fatigue rule) are treated as fatigue indicators. Yawning (GO Focus or Surfsight) does not imply fatigue and is not counted. Exceeding working and rest limits (short rest, long shift or driving, continuous driving without a break, consecutive days) is reported as context: it does not mean the driver was fatigued. Collisions are those detected by the devices (they do not replace the incident register).",
       partial: "month to date, up to", included: "Violations included", allCats: "all risk categories", source: "Source: MyGeotab · Prepared by Ingeniero Jorge Cesetti SRL with Insights by Cesetti", page: "Page", of: "of",
       concTxt: (n, p, s, n0) => "<b>" + n + " drivers (" + p + "% of the fleet)</b> account for <b>" + s + "%</b> of the risk in the month in focus" + (n0 != null ? " (" + n0 + " in the first month of the period)." : "."),
       coachedTop: (a, b) => a + " of the " + b + " have coaching assigned or done.",
@@ -96,10 +96,11 @@
   // tasas se calculan solo con esas categorías.
   function computeData(model, ids, driverOk, focus, milestones, coaches, cats) {
     const catOk = k => !cats || cats.has(k);
+    const FR = GI.fatigueRules ? GI.fatigueRules(model.settings) : new Set(["RuleDriverFatigueId"]);
     const months = [mkAdd(focus, -2), mkAdd(focus, -1), focus];
     const lastKey = model.dayKeys[model.dayKeys.length - 1];
     const today = GI.dayKey(Date.now());
-    const M = months.map(mk => ({ mk, km: 0, dh: 0, n: 0, w: 0, ev: {}, drivers: new Set(), vehicles: new Set(), graves: 0, shifts: 0, fatShifts: 0, ctxShifts: 0,
+    const M = months.map(mk => ({ mk, km: 0, dh: 0, n: 0, w: 0, ev: {}, drivers: new Set(), vehicles: new Set(), graves: 0, gf: 0, shifts: 0, fatShifts: 0, ctxShifts: 0,
       partial: GI.dayKey(mkEnd(mk)) > lastKey || GI.dayKey(mkEnd(mk)) >= today, until: null }));
     const idx = new Map(months.map((mk, i) => [mk, i]));
     for (const dev of ids) {
@@ -133,6 +134,7 @@
       if (!ids.has(e.d)) continue;
       const i = idx.get(String(e.dk || "").slice(0, 7)); if (i == null) continue;
       if (e.cat === "velocidad" && e.sev === "grave" && catOk("velocidad")) M[i].graves++;
+      if (e.cat === "fatiga" && FR.has(e.rule)) M[i].gf++;
       // puntos de riesgo solo de las categorías elegidas (con la gravedad de cada evento)
       if (cats && cats.has(e.cat) && e.w > 0) {
         M[i].w += e.w;
@@ -360,7 +362,7 @@ ${!D.cats || D.cats.includes("velocidad") ? row(t.graves, x => x.graves, 0, true
 ${!D.cats || D.cats.includes("cinturon") ? row(t.seatbelt, x => x.ev.cinturon || 0, 0, true, "", true) : ""}
 ${!D.cats || D.cats.includes("telefono") ? row(t.phone, x => per100(x, "telefono"), 2, true) : ""}
 ${row(t.fatigue, x => x.fatPct, 1, true, "%")}
-${!D.cats || D.cats.includes("fatiga") ? row(t.fatEv, x => x.ev.fatiga || 0, 0, true, "", true) : ""}
+${!D.cats || D.cats.includes("fatiga") ? row(t.fatEv, x => x.gf || 0, 0, true, "", true) : ""}
 ${row(t.ctxLim, x => x.ctxPct, 1, null, "%")}
 </tbody></table>
 ${M.some(x => x.partial) ? `<p style="font-size:9.5px;color:#5b6d80;margin:4px 0 0">* ${esc(t.partial)} ${M.filter(x => x.partial).map(x => x.until ? new Date(x.until + "T00:00:00").toLocaleDateString(L === "en" ? "en-GB" : "es-AR") : "").join(", ")}</p>` : ""}
@@ -378,7 +380,7 @@ ${!D.cats || D.cats.includes("cinturon") ? golden(t.gSeat, t.events, x => x.ev.c
 ${!D.cats || D.cats.includes("telefono") ? golden(t.gPhone, t.per100s, x => per100(x, "telefono"), 2) : ""}
 ${!D.cats || D.cats.includes("velocidad") ? golden(t.gSpeed, t.speedPer100, x => per100(x, "velocidad"), 2) : ""}
 ${golden(t.gFat, t.fatShare, x => x.fatPct, 1, "%")}
-${!D.cats || D.cats.includes("fatiga") ? golden(t.gFat, t.fatEv100, x => per100(x, "fatiga"), 2) : ""}
+${!D.cats || D.cats.includes("fatiga") ? golden(t.gFat, t.fatEv100, x => (x.km > 0 ? (x.gf / x.km) * 100 : null), 2) : ""}
 </tbody></table>
 ${foot(2)}
 </div>
