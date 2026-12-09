@@ -897,7 +897,7 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     const byDrv = GI.groupBy(rows, j => j.drv);
     const repeat = [...byDrv.values()].filter(l => l.length >= 2).length;
     return html`<${Panel} title="Jornadas con indicadores de fatiga"
-      hint=${"Cada fila es una jornada (viajes sin una pausa de " + limits.SPLIT / H + " h o más). Indicadores de fatiga: índice de fatiga estimado de " + limits.fi_high + " o más y eventos de la regla Fatiga. Nivel alto: índice alto y algún evento de fatiga, o 2 eventos o más; medio: uno de los dos. Factores de contexto (no indican fatiga): jornada de más de " + limits.max_span + " h, más de " + limits.max_drive_day + " h de manejo, más de " + limits.max_continuous + " h sin una pausa de 15 min, manejo entre las 02 y las 05 h, cambio de turno día ↔ noche con un solo descanso, descanso de menos de " + limits.min_rest + " h o casi todo de día antes de un turno noche, más de " + limits.max_days_row + " días seguidos. Los eventos de cámara de distracción y salida de carril se ven en la jornada como contexto."}>
+      hint=${"Cada fila es una jornada (viajes sin una pausa de " + limits.SPLIT / H + " h o más). Indicadores de fatiga: índice de fatiga estimado de " + limits.fi_high + " o más y fatiga detectada por cámara (GO Focus). Nivel alto: índice alto y algún evento de fatiga, o 2 eventos o más; medio: uno de los dos. Factores de contexto (no indican fatiga): jornada de más de " + limits.max_span + " h, más de " + limits.max_drive_day + " h de manejo, más de " + limits.max_continuous + " h sin una pausa de 15 min, manejo entre las 02 y las 05 h, cambio de turno día ↔ noche con un solo descanso, descanso de menos de " + limits.min_rest + " h o casi todo de día antes de un turno noche, más de " + limits.max_days_row + " días seguidos. Los eventos de cámara de distracción y salida de carril se ven en la jornada como contexto."}>
       ${(() => { const pend = shifts.filter(j => j.signals.some(x => x.key === "ident") && !(idents && idents.has(j.key))); return pend.length ? html`<div className="ft-identbar">
         <span><b>${pend.length === 1 ? "1 jornada" : pend.length + " jornadas"} de más de 20 h para revisar.</b> Con camiones en relevo, si un chofer no pasa su llave el turno se le carga al anterior: puede ser un doble turno real (grave) o un relevo sin identificar.</span>
         <button className="btn primary small" onClick=${() => { setLvl("todas"); setSig(["ident"]); }}>Ver ${pend.length === 1 ? "la jornada" : "las " + pend.length}</button></div>` : null; })()}
@@ -1517,10 +1517,12 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     async function poll() {
       try {
         const now = Date.now();
-        const [recent, status, acks, ro, idn] = await Promise.all([GI.loadRecentTrips(api, LIVE_HOURS), GI.loadDriveStatus(api).catch(() => []),
+        const FR = [...GI.fatigueRules(settings)];
+        const [recent, status, acks, ro, idn, gfe] = await Promise.all([GI.loadRecentTrips(api, LIVE_HOURS), GI.loadDriveStatus(api).catch(() => []),
           GI.loadAlertAcks(api, now - 3 * 86400000).catch(() => []),
           rosters ? Promise.resolve(null) : GI.loadRosters ? GI.loadRosters(api).catch(() => []) : Promise.resolve([]),
-          rosters ? Promise.resolve(null) : GI.loadIdents ? GI.loadIdents(api).catch(() => []) : Promise.resolve([])]);
+          rosters ? Promise.resolve(null) : GI.loadIdents ? GI.loadIdents(api).catch(() => []) : Promise.resolve([]),
+          cfg.gf_on !== false && GI.loadRecentRuleEvents ? GI.loadRecentRuleEvents(api, FR, LIVE_HOURS).catch(e => { console.warn("[Geotab Insights] fatiga por cámara", e); return []; }) : Promise.resolve([])]);
         let rs = rosters;
         if (!rs) {
           rs = { rmap: new Map((ro || []).map(r => [r.drv, r])), fixes: (idn || []).filter(r => r.outcome === "relevo" && r.at).map(r => ({ drv: r.drv, d: r.d, from: r.from || r.s, to: r.at, other: r.other || null })) };
@@ -1534,7 +1536,10 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
           const proj = GI.projectIndex(entry, res.limits, now, 16);
           if (!proj || !proj.open) continue;
           const j = proj.open, lt = j.trips[j.trips.length - 1];
-          items.push({ drv, key: j.key, F: proj.Fnow, j, proj, dev: lt.d, prog: GI.shiftProgress(j, res.limits, now), off: GI.commGap(entry, status, now), fz: res.limits });
+          // fatiga detectada por la cámara en esta jornada: del conductor o, sin conductor, de sus vehículos
+          const devs = new Set(j.trips.map(t => t.d));
+          const fev = (gfe || []).filter(e => e.t >= j.s - 5 * 60000 && e.t <= now && (e.drv ? e.drv === drv : devs.has(e.d))).map(e => e.t);
+          items.push({ drv, key: j.key, F: proj.Fnow, fev, j, proj, dev: lt.d, prog: GI.shiftProgress(j, res.limits, now), off: GI.commGap(entry, status, now), fz: res.limits });
         }
         setState({ items: GI.alertsDue(items, acks, cfg, now), acks, at: now });
       } catch (e) { console.warn("[Geotab Insights] alertas de fatiga", e); }
@@ -1557,6 +1562,21 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
       const b = sec > 0 ? setInterval(beep, Math.max(3, sec) * 1000) : null;
       return () => { if (b) clearInterval(b); document.title = t0; };
     }, [due.length, cur && cur.drv, cfg.beep_sec]);
+    // Notificación de escritorio (Windows/macOS) cuando MyGeotab está minimizado o en otra pestaña.
+    const notified = useRef(new Set());
+    useEffect(() => {
+      if (cfg.desk === false || !due.length || !("Notification" in window) || Notification.permission !== "granted") return;
+      if (!document.hidden && document.hasFocus()) return; // a la vista: alcanza con el popup
+      due.forEach((a, i) => {
+        const tag = "gi-fat|" + a.drv + "|" + a.key + "|" + a.level + "|" + a.fev.length + "|" + (a.last ? a.last.at : 0);
+        if (notified.current.has(tag)) return;
+        notified.current.add(tag);
+        const gf = a.fev.length, at = gf ? new Date(a.fev[a.fev.length - 1]).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+        const title = (gf ? "Fatiga detectada por GO Focus · " : "Índice de fatiga alto · ") + drvName(view, a.drv);
+        const body = devName(view, a.dev) + " · " + (gf ? (gf === 1 ? "1 detección" : gf + " detecciones") + " en la jornada, la última a las " + at : "índice " + Math.round(a.F) + " (alerta desde " + cfg.warn + ")") + " · en jornada desde las " + hm(a.j.s) + ". Click para registrar la intervención.";
+        try { const n = new Notification(title, { body, tag, requireInteraction: true }); n.onclick = () => { try { window.focus(); } catch (e) { /* */ } setIdx(i); n.close(); }; } catch (e) { console.warn("[Geotab Insights] notificación", e); }
+      });
+    }, [due, cfg.desk]);
     if (!cur) return null;
     return html`<${AlertModal} key=${cur.drv + cur.key + cur.level} a=${cur} n=${due.length} i=${Math.min(idx, due.length - 1)} setIdx=${setIdx} view=${view} api=${api} userName=${userName} cfg=${cfg}
       onSaved=${ack => setState(st => { const acks = [...st.acks, ack]; return { ...st, acks, items: GI.alertsDue(st.items, acks, cfg, Date.now()) }; })} />`;
@@ -1687,6 +1707,7 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     const [action, setAction] = useState("");
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false), [err, setErr] = useState(null);
+    const [, setPerm] = useState(null);
     const needNote = action === "otra" || action === "nocontesta" || crit;
     const ok = action && (!needNote || note.trim().length >= 3);
     async function save() {
@@ -1703,12 +1724,17 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
         <div className="modal-head"><h2 id="ft-alert-t">${crit ? "Alerta crítica de fatiga" : "Alerta de fatiga"} · intervención obligatoria</h2>
           ${n > 1 ? html`<span className="ft-alert-nav"><button className="btn small" disabled=${i === 0} onClick=${() => setIdx(i - 1)}>‹</button> ${i + 1} de ${n} <button className="btn small" disabled=${i >= n - 1} onClick=${() => setIdx(i + 1)}>›</button></span>` : null}</div>
         <div className="modal-body">
-          <div className="ft-alert-who"><b>${drvName(view, a.drv)}</b> · ${devName(view, a.dev)}<span className="ft-alert-f">Índice ${fiTag(a.F, fz)} <span className="muted">(${crit ? "crítico desde " + cfg.crit : "alerta desde " + cfg.warn})</span></span></div>
+          <div className="ft-alert-who"><b>${drvName(view, a.drv)}</b> · ${devName(view, a.dev)}<span className="ft-alert-f">Índice ${fiTag(a.F, fz)} <span className="muted">(${!a.byIndex ? "por debajo del umbral de " + cfg.warn : a.F >= cfg.crit ? "crítico desde " + cfg.crit : "alerta desde " + cfg.warn})</span></span></div>
           <p>En jornada desde las <b>${hm(a.j.s)}</b>: lleva ${dur((now - a.j.s) / H)} de jornada y ${dur(a.j.dh)} de manejo${pr && pr.driving ? html`, <span className="ft-live">● manejando ahora</span>` : pr ? ", parado hace " + dur(pr.sinceLast / 60) : ""}.
             ${p.crossAt && p.crossAt > now ? html` Si sigue a este ritmo, pasa de ${fz.fi_high} a las <b>${hm(p.crossAt)}</b>.` : ""}
             ${a.last ? html` <span className="muted">Última intervención: ${hm(a.last.at)} · ${a.last.actionLabel || a.last.action}${a.last.by ? " (" + a.last.by + ")" : ""}.</span>` : ""}</p>
+          <div className="ft-alert-why"><span className="small muted">Qué disparó la alerta:</span>
+            ${a.fev && a.fev.length ? html`<span className="ft-sig fat">Fatiga detectada por GO Focus · ${a.fev.length === 1 ? "1 detección" : a.fev.length + " detecciones"} (${a.fev.slice(-4).map(t => hm(t)).join(", ")})</span>` : null}
+            ${a.byIndex ? html`<span className="ft-sig fat">Índice de fatiga ${Math.round(a.F)}</span>` : null}</div>
+          ${a.j.factors && a.j.factors.length ? html`<div className="ft-alert-why"><span className="small muted">Contexto (no dispara alertas):</span> ${a.j.factors.map(x => html`<span key=${x.key} className="ft-sig ctx" title=${x.text}>${x.label}</span>`)}</div>` : null}
+          ${"Notification" in window && Notification.permission === "default" && cfg.desk !== false ? html`<p className="small"><button className="btn small" onClick=${() => Notification.requestPermission().then(() => setPerm(Notification.permission))}>Activar avisos de escritorio</button> <span className="muted">para enterarte aunque MyGeotab esté minimizado.</span></p>` : null}
           ${a.off ? html`<${Info} tone="warn">El vehículo no comunica con MyGeotab desde las ${hm(a.off.at)}: el índice usa lo último recibido.<//>` : null}
-          <p className="small muted">El índice es una estimación por horarios de trabajo y descanso, no una detección del estado del conductor: verificá cómo está.</p>
+          ${a.byIndex && !(a.fev && a.fev.length) ? html`<p className="small muted">El índice es una estimación por horarios de trabajo y descanso, no una detección del estado del conductor: verificá cómo está.</p>` : null}
           <${LiveCam} api=${api} view=${view} dev=${a.dev} auto=${crit} />
           <fieldset className="ft-alert-acts"><legend>¿Qué se hizo?</legend>
             ${ALERT_ACTIONS.map(([k, l]) => html`<label key=${k} className=${action === k ? "on" : ""}><input type="radio" name="ft-alert-act" value=${k} checked=${action === k} onChange=${() => setAction(k)} /> ${l}</label>`)}

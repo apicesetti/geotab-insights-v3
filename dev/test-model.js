@@ -287,7 +287,7 @@ assert.strictEqual(GI.durationToHours("00:11:42.0300000").toFixed(4), (11 / 60 +
   // 20 → 21: turno noche 21–08 tras 5 h de descanso de día; 4,6 h seguidas; madrugada
   { let t = T(20, 21); t = add(t, 4.6) + 0.4 * 3600000; t = add(t, 4) + 0.6 * 3600000; add(t, 1.8); }
   const ev = [];
-  [0, 12, 25, 40].forEach((m, i) => ev.push({ d: "v1", drv: "L", t: T(21, 3) + m * 60000, cat: i % 2 ? "salida_carril" : "fatiga", w: 1.5 }));
+  [0, 12, 25, 40].forEach((m, i) => ev.push({ d: "v1", drv: "L", t: T(21, 3) + m * 60000, cat: i % 2 ? "salida_carril" : "fatiga", rule: i === 0 ? "RuleDriverFatigueId" : i % 2 ? "RuleLaneDepartureId" : "RuleDriverYawningId", w: 1.5 }));
   // en curso: empezó hace 7 h
   const now = T(26, 15);
   { let t = now - 7 * 3600000; t = add(t, 3.4) + 0.3 * 3600000; add(t, 3.2); }
@@ -299,6 +299,13 @@ assert.strictEqual(GI.durationToHours("00:11:42.0300000").toFixed(4), (11 / 60 +
   for (const k of ["cambio", "continuo", "descanso", "madrugada", "manejo", "indice"]) assert.ok(keys.includes(k), k + " en " + keys);
   assert.ok(!keys.includes("camara"), "las cámaras no son señal");
   assert.strictEqual(night.level, "alto");
+  assert.strictEqual(night.fatEvents, 1, "solo Driver Fatigue de GO Focus cuenta como fatiga");
+  assert.ok(night.factors.some(x => x.key === "bostezo"), "el bostezo es contexto");
+  { // sin la detección de GO Focus (solo bostezos): ya no es "alto"
+    const ev2 = ev.map(e => (e.rule === "RuleDriverFatigueId" ? { ...e, rule: "aSRFbostezo" } : e));
+    const n2 = GI.buildShifts({ ...fm, events: ev2 }, new Set(["v1"]), null, { now }).shifts.find(j => j.dk === "2026-10-20" && j.type === "noche");
+    assert.strictEqual(n2.fatEvents, 0); assert.strictEqual(n2.level, "medio"); // índice alto
+  }
   assert.strictEqual(night.camCluster, 4);
   assert.ok(Math.abs(night.low - 3) < 0.01, "02–05 " + night.low);
   const day = shifts.find(j => j.dk === "2026-10-19");
@@ -567,6 +574,13 @@ assert.strictEqual(GI.durationToHours("00:11:42.0300000").toFixed(4), (11 / 60 +
   assert.strictEqual(GI.alertsDue([{ drv: "a", key: "k1", F: 99 }], acks, cfg, now).length, 0);
   assert.strictEqual(GI.alertsDue([{ drv: "a", key: "k1", F: 96 }], acks, cfg, now + 61 * M).length, 1); // pasó 1 h
   assert.strictEqual(GI.alertsDue([{ drv: "a", key: "k9", F: 96 }], acks, cfg, now).length, 1); // otra jornada
+  // fatiga detectada por GO Focus: siempre crítica, aunque el índice sea bajo; vuelve a avisar con una detección nueva
+  assert.strictEqual(GI.alertsDue([{ drv: "c", key: "k3", F: 40, fev: [now - 5 * M] }], [], cfg, now).map(x => x.level).join(), "critica");
+  const ackC = [{ drv: "c", key: "k3", level: "critica", F: 40, at: now - 2 * M, action: "pausa" }];
+  assert.strictEqual(GI.alertsDue([{ drv: "c", key: "k3", F: 40, fev: [now - 5 * M] }], ackC, cfg, now).length, 0);
+  assert.strictEqual(GI.alertsDue([{ drv: "c", key: "k3", F: 40, fev: [now - 5 * M, now - M] }], ackC, cfg, now).length, 1);
+  assert.strictEqual(GI.alertsDue([{ drv: "c", key: "k3", F: 40, fev: [now - M] }], [], GI.alertConfig({ fatigue_alerts: { on: true, gf_on: false } }), now).length, 0);
+  assert.strictEqual(GI.alertsDue([{ drv: "b", key: "k2", F: 104 }], [], GI.alertConfig({ fatigue_alerts: { on: true, fi_on: false } }), now).length, 0);
 }
 // ¿Quién manejó? Caso real tsbsa 3–4/11: Zanon (b238) en el 1751 (b2E7); Madrid (b946) llega en la 8015
 // (b2D4) y se queda; a las 05:29 Zanon pasa su llave en la 173 (b22) en la base, a 20 km.

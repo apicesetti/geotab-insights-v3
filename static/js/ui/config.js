@@ -56,7 +56,7 @@
       objetivos: html`<${TargetsSection} draft=${draft} set=${set} ro=${ro} model=${model} />`,
       categorias: html`<${CategoriesSection} draft=${draft} set=${set} ro=${ro} />`,
       recorridos: html`<${RoutesSection} api=${api} draft=${draft} set=${set} ro=${ro} />`,
-      fatiga: html`<${FatigueSection} draft=${draft} set=${set} ro=${ro} />${GI.BUILD === "beta" || /\/dev\//.test(location.pathname) ? html`<${SpeedSevSection} draft=${draft} set=${set} ro=${ro} catalogs=${catalogs} api=${api} model=${model} />` : null}`,
+      fatiga: html`<${FatigueSection} draft=${draft} set=${set} ro=${ro} rules=${catalogs.rules} />${GI.BUILD === "beta" || /\/dev\//.test(location.pathname) ? html`<${SpeedSevSection} draft=${draft} set=${set} ro=${ro} catalogs=${catalogs} api=${api} model=${model} />` : null}`,
       referencias: html`<${ReferenceSection} draft=${draft} set=${set} ro=${ro} model=${model} benchmark=${benchmark} onPublish=${onPublishBenchmark} mgGroups=${mgGroups} groups=${groups} />`,
       alcance: html`<${ScopeSection} draft=${draft} set=${set} groups=${groups} ro=${ro} model=${model} />`,
       general: html`<${GeneralSection} draft=${draft} set=${set} ro=${ro} />`,
@@ -411,8 +411,18 @@
     <//>`;
   }
 
+  // Permiso de notificaciones de escritorio: es de cada navegador, no de la base.
+  function DeskPerm() {
+    const ok = "Notification" in window;
+    const [p, setP] = useState(ok ? Notification.permission : "unsupported");
+    if (!ok) return html`<span className="small muted">Este navegador no permite notificaciones de escritorio.</span>`;
+    if (p === "granted") return html`<span className="small">Notificaciones de escritorio <b>permitidas</b> en este navegador.</span>`;
+    if (p === "denied") return html`<span className="small delta bad">Notificaciones bloqueadas en este navegador: habilitalas desde el candado de la barra de direcciones (Notificaciones → Permitir).</span>`;
+    return html`<span><button className="btn small" onClick=${() => Notification.requestPermission().then(setP)}>Permitir notificaciones en este navegador</button> <span className="small muted">cada supervisor, una vez</span></span>`;
+  }
+
   // ---------- Fatiga y gravedad ----------
-  function FatigueSection({ draft, set, ro }) {
+  function FatigueSection({ draft, set, ro, rules }) {
     const f = Object.assign({ max_drive_day: 9, max_span: 12, min_rest: 8, max_continuous: 4, max_days_row: 6, rest_split: 4, fi_mod: 80, fi_high: 100, micro_km: 0.5, micro_min: 10 }, draft.fatigue || {});
     const sv = Object.assign({ by_duration: false, per_minute: 0.5, max: 3, long_minutes: 1 }, draft.severity || {});
     const num = (path, v, props) => html`<input type="number" disabled=${ro} value=${v} onChange=${e => set(path, +e.target.value)} ...${props || {}} />`;
@@ -435,11 +445,26 @@
         <p className="muted small">Los movimientos mínimos (por ejemplo, encender el camión durante el descanso por frío o calor, o la dispersión del GPS con el vehículo parado) no cuentan como trabajo: no cortan el descanso. Si duran 5 minutos o más, ese tiempo cuenta como descanso con el motor en marcha.</p>
         <p className="muted small">El índice de fatiga es una estimación propia del add-in (no es un sistema certificado como FAID): sube mientras el conductor trabaja, más rápido manejando y de madrugada, y baja mientras descansa, más rápido si descansa de noche. Una jornada diurna normal termina cerca de 50–70; turnos noche largos o descansos cortos lo llevan por encima de 100.</p>
       <//>
+      ${(() => {
+        const map = draft.rule_mapping || {};
+        const fr = Array.isArray((draft.fatigue || {}).fatigue_rules) ? draft.fatigue.fatigue_rules : GI.FATIGUE_RULES_DEFAULT || ["RuleDriverFatigueId"];
+        const list = (rules || []).filter(r => map[r.id] === "fatiga" || fr.includes(r.id) || /fatig|yawn|bostez|eye ?rub|ojos/i.test(r.name || "")).sort((a, b) => (fr.includes(b.id) - fr.includes(a.id)) || a.name.localeCompare(b.name));
+        const tog = (id, on) => set(["fatigue", "fatigue_rules"], on ? [...new Set([...fr, id])] : fr.filter(x => x !== id));
+        return html`<${Panel} title="Fatiga detectada por cámara"
+          hint="Reglas de cámara cuyos eventos indican fatiga: junto con el índice de fatiga alto, son lo único que marca una jornada como fatigada y dispara alertas. Los bostezos y frotarse los ojos (GO Focus o Surfsight) no implican fatiga: quedan como factores de contexto.">
+          ${!list.length ? html`<p className="muted small">No hay reglas de fatiga o bostezo en esta base.</p>` : html`<div className="cfg-rule-list">${list.map(r => html`<label key=${r.id} className="inline"><input type="checkbox" disabled=${ro} checked=${fr.includes(r.id)} onChange=${e => tog(r.id, e.target.checked)} /> ${r.name}${r.id === "RuleDriverFatigueId" ? html` <span className="tag">GO Focus</span>` : ""}${fr.includes(r.id) ? (map[r.id] === "fatiga" ? "" : html` <span className="small delta bad">· asignala a la categoría Fatiga en Reglas para que se descarguen sus eventos</span>`) : html` <span className="muted small">· contexto</span>`}</label>`)}</div>`}
+          <p className="muted small">Por defecto solo Driver Fatigue de GO Focus. Las Surfsight AI12 no detectan fatiga: sus bostezos son contexto.</p>
+        <//>`; })()}
       <${Panel} title="Alertas de fatiga con intervención obligatoria"
-        hint="Mientras el add-in está abierto (en cualquier pestaña), cada 3 minutos se recalcula el índice de los conductores en jornada. Si alguno pasa el umbral aparece una ventana que no se cierra hasta registrar qué se hizo; la intervención queda guardada con el nombre de quien la registró y la ven todos los supervisores. Solo funciona en las pantallas que tengan el add-in abierto.">
+        hint="Mientras el add-in está abierto (en cualquier pestaña), cada 3 minutos se recalcula el índice de los conductores en jornada. Si alguno pasa el umbral del índice o la cámara GO Focus detecta fatiga, aparece una ventana (y una notificación de escritorio si MyGeotab no está a la vista) que no se cierra hasta registrar qué se hizo; la intervención queda guardada con el nombre de quien la registró y la ven todos los supervisores. Solo funciona en las pantallas que tengan el add-in abierto.">
         ${(() => { const al = Object.assign({}, GI.ALERT_DEFAULT || {}, draft.fatigue_alerts || {}); return html`<div className="form two-col">
-          <label className="inline"><input type="checkbox" disabled=${ro} checked=${!!al.on} onChange=${e => set(["fatigue_alerts", "on"], e.target.checked)} /> Activar las alertas en esta base</label>
-          <span></span>
+          <div className="cfg-rule-list" style=${{ gridColumn: "1 / -1" }}>
+          <label className="inline"><input type="checkbox" disabled=${ro} checked=${!!al.on} onChange=${e => set(["fatigue_alerts", "on"], e.target.checked)} /> <b>Activar las alertas en esta base</b></label>
+          <label className="inline"><input type="checkbox" disabled=${ro} checked=${al.fi_on !== false} onChange=${e => set(["fatigue_alerts", "fi_on"], e.target.checked)} /> Avisar por índice de fatiga (umbrales de abajo)</label>
+          <label className="inline"><input type="checkbox" disabled=${ro} checked=${al.gf_on !== false} onChange=${e => set(["fatigue_alerts", "gf_on"], e.target.checked)} /> Avisar por fatiga detectada por cámara GO Focus (siempre crítica)</label>
+          <label className="inline"><input type="checkbox" disabled=${ro} checked=${al.desk !== false} onChange=${e => set(["fatigue_alerts", "desk"], e.target.checked)} /> Notificación de escritorio si MyGeotab está minimizado o en otra pestaña</label>
+          <div style=${{ marginLeft: "22px" }}><${DeskPerm} /></div>
+          </div>
           <label>Alerta (intervención obligatoria) desde el índice${num(["fatigue_alerts", "warn"], al.warn, { min: 10, step: 5 })}</label>
           <label>Alerta crítica (intervención + cámara en vivo) desde${num(["fatigue_alerts", "crit"], al.crit, { min: 10, step: 5 })}</label>
           <label>Volver a avisar si el índice sube (puntos)${num(["fatigue_alerts", "re_rise"], al.re_rise, { min: 1, step: 1 })}</label>
@@ -448,7 +473,7 @@
           <label>Sonido mientras haya una alerta sin atender: cada (segundos, 0 = sin sonido)${num(["fatigue_alerts", "beep_sec"], al.beep_sec, { min: 0, step: 5 })}</label>
           <label>Usuarios que reciben las alertas (separados por coma; vacío = todos los supervisores)<input type="text" disabled=${ro} value=${al.users || ""} onChange=${e => set(["fatigue_alerts", "users"], e.target.value)} placeholder="operaciones@empresa.com" /></label>
         </div>`; })()}
-        <p className="muted small">Solo avisa por conductores en jornada. En la alerta crítica la nota es obligatoria. El video en vivo de las cámaras GO Focus se ve dentro de la alerta; el de las Surfsight se abre en el reproductor de MyGeotab (Activos → Cámaras) en otra pestaña, con los permisos de cada usuario.</p>
+        <p className="muted small">Solo avisa por conductores en jornada. La fatiga detectada por GO Focus es siempre alerta crítica; los bostezos no disparan alertas. En la alerta crítica la nota es obligatoria. El video en vivo de las cámaras GO Focus se ve dentro de la alerta; el de las Surfsight se abre en el reproductor de MyGeotab (Activos → Cámaras) en otra pestaña, con los permisos de cada usuario.</p>
       <//>
       <${Panel} title="Gravedad de las infracciones"
         hint="Una infracción que dura más (por ejemplo un exceso de velocidad de 3 minutos) es más peligrosa que una de segundos. Si activás la ponderación, cada minuto de duración suma un porcentaje del peso de la categoría, con un tope. Las infracciones instantáneas (frenadas, giros) no cambian.">
