@@ -25,6 +25,7 @@
   const CAM_COLORS = { fatiga: "#fe5a3f", distraccion: "#00aeff", salida_carril: "#f9ba00" };
   const FI_COLORS = { bajo: "#25477b", moderado: "#f9ba00", alto: "#fe5a3f", "muy alto": "#c2381f" };
   const LIVE_HOURS = 36;
+  const LIVE_REFRESH_MS = 5 * 60000; // Seguimiento: se actualiza solo cada 5 min
 
   const drvName = (view, id) => view.model.driverName.get(id) || id;
   const devName = (view, id) => { const d = view.model.devById.get(id); return d ? d.name : id; };
@@ -197,8 +198,8 @@
     const nextHigh = rows.filter(r => !r.proj.open && r.proj.next && r.proj.next.peak >= fz.fi_high);
     return html`<${Panel} title="¿Quién se acerca a un índice de fatiga alto?"
       hint=${"Conductores que trabajaron en las últimas 72 h o están en jornada. La curva muestra su índice de fatiga estimado de los últimos 3 días y, punteada, la proyección de las próximas 16 h: si está en jornada, sigue al ritmo que lleva hasta completar su jornada habitual; si descansa, arranca a su hora habitual (la mediana de sus últimas jornadas) y hace su jornada habitual. Alto desde " + fz.fi_high + ", moderado desde " + fz.fi_mod + " (Configuración → Fatiga y gravedad)."}
-      actions=${html`<span className="muted small">${live.at ? "Datos de las " + hm(live.at) : ""}</span> <button className="btn small" disabled=${live.loading} onClick=${onRefresh}>${live.loading ? "Actualizando…" : "↻ Actualizar"}</button>`}>
-      ${live.err ? html`<${Info} tone="warn">No se pudieron traer los viajes de las últimas horas (${live.err}); se usa lo cargado del período.<//>` : null}
+      actions=${html`<span className="muted small">${live.at ? "Datos de las " + hm(live.at) + " · se actualiza cada " + LIVE_REFRESH_MS / 60000 + " min" : ""}</span> <button className="btn small" disabled=${live.loading} onClick=${onRefresh}>${live.loading ? "Actualizando…" : "↻ Actualizar"}</button>`}>
+      ${live.err ? html`<${Info} tone="warn">No se pudieron traer los viajes de las últimas horas (${live.err}); ${live.recent ? "se muestran los datos de las " + hm(live.at) : "se usa lo cargado del período"}. Se reintenta solo.<//>` : null}
       ${offRows.length ? html`<${Info} tone="warn"><b>${offRows.length === 1 ? "1 conductor tiene" : offRows.length + " conductores tienen"} el vehículo sin comunicación</b> (${offRows.map(r => drvName(view, r.id) + " desde " + (GI.dayKey(r.off.at) !== GI.dayKey(now) ? dshort(r.off.at) + " " : "") + hm(r.off.at)).join("; ")}). No se puede confirmar si descansan o siguen manejando: si manejaron, esos viajes aparecen cuando el equipo vuelva a comunicar. Su índice supone que descansan.<//>` : null}
       <div className="readouts compact inset">
         <${Kpi} label="Actuar ahora" value=${n0(red.length)} tone=${red.length ? "bad" : null} sub=${html`<span>en jornada con índice alto, o próximo turno que no llega a descansar lo necesario</span>`} />
@@ -1406,25 +1407,36 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     const rmap = useMemo(() => new Map([...rosters.values()].map(r => [r.drv, r])), [rosters]);
     GI.__drvName = id => drvName(view, id);
     const period = useMemo(() => GI.buildShifts(view.model, view.ids, view.driverOk, { rosters: rmap, identFixes: fixes }), [view, rmap, fixes]);
+    // Datos en vivo: viajes de las últimas horas, estado de Drive y alertas atendidas. Se vuelven a pedir
+    // solos cada LIVE_REFRESH_MS mientras la pestaña está visible (y al volver a ella si quedaron viejos);
+    // si una actualización falla se conservan los datos anteriores.
+    const busy = useRef(false), lastAt = useRef(0);
     async function refresh() {
+      if (busy.current) return;
+      busy.current = true;
       setLive(l => ({ ...l, loading: true }));
       try {
         const [recent, status, acks] = await Promise.all([GI.loadRecentTrips(api, LIVE_HOURS), GI.loadDriveStatus(api).catch(() => []), GI.loadAlertAcks ? GI.loadAlertAcks(api).catch(() => []) : []]);
-        setLive({ recent, status, acks, at: Date.now(), now: Date.now() });
+        lastAt.current = Date.now();
+        setLive({ recent, status, acks, at: lastAt.current, now: Date.now() });
       } catch (e) {
         console.warn("[Geotab Insights] fatiga en vivo", e);
-        setLive({ err: String((e && e.message) || e), at: Date.now(), now: Date.now() });
-      }
+        setLive(l => ({ ...l, loading: false, err: String((e && e.message) || e), now: Date.now() }));
+      } finally { busy.current = false; }
     }
     useEffect(() => {
       refresh();
       const t = setInterval(() => setLive(l => ({ ...l, now: Date.now() })), 60000);
+      const visible = () => !document.hidden;
+      const auto = setInterval(() => { if (visible()) refresh(); }, LIVE_REFRESH_MS);
+      const onVis = () => { if (visible() && Date.now() - lastAt.current >= LIVE_REFRESH_MS) refresh(); };
+      document.addEventListener("visibilitychange", onVis);
       let off = false;
       GI.loadFatigueCases(api).then(list => { if (!off) setCases(new Map(list.map(c => [c.key, c]))); }).catch(e => console.warn("[Geotab Insights] casos de fatiga", e));
       // (si storage.js quedó de una versión anterior en caché, sigue sin diagramas manuales)
       (GI.loadIdents ? GI.loadIdents(api) : Promise.resolve([])).then(list => { if (!off) setIdents(new Map(list.map(r => [r.key, r]))); }).catch(e => console.warn("[Geotab Insights] identificación", e));
       (GI.loadRosters ? GI.loadRosters(api) : Promise.resolve([])).then(list => { if (!off) setRosters(new Map(list.map(r => [r.drv, r]))); }).catch(e => console.warn("[Geotab Insights] diagramas", e));
-      return () => { off = true; clearInterval(t); };
+      return () => { off = true; clearInterval(t); clearInterval(auto); document.removeEventListener("visibilitychange", onVis); };
     }, [api]);
     // Seguimiento y fichas: período + viajes en vivo de las últimas horas.
     const tb = useMemo(() => (live.recent ? GI.liveTrips(view.model, live.recent, live.status, LIVE_HOURS, live.now) : null), [view, live]);
