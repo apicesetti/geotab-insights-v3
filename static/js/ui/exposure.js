@@ -270,7 +270,7 @@
     const lvf = d.longIdx != null && d.normalIdx ? d.longIdx / d.normalIdx : null;
     const content = html`<div>
       <div className="readouts compact">
-        <${Kpi} label="Nivel de fatiga" value=${d.level === "alta" ? "Alta" : d.level === "media" ? "Media" : "Baja"} sub=${html`<span>${d.flags} de 5 límites superados</span>`} />
+        <${Kpi} label="Límites de jornada" value=${d.level === "alta" ? "Muchos" : d.level === "media" ? "Algunos" : "Pocos"} sub=${html`<span>${d.flags} de 5 límites superados</span>`} />
         <${Kpi} label="Días trabajados" value=${n0(d.days)} sub=${html`<span>hasta ${d.maxRow} días seguidos</span>`} />
         <${Kpi} label="Manejo por día" value=${n1(d.avgDay)} unit="h" sub=${html`<span>máximo ${n1(d.maxDay)} h</span>`} />
         <${Kpi} label="Descanso más corto" value=${d.minRest == null ? "–" : n1(d.minRest)} unit=${d.minRest == null ? null : "h"} sub=${html`<span>${d.shortRests} descansos de menos de ${L.min_rest} h</span>`} />
@@ -350,7 +350,7 @@
       <${Panel} title="Jornada y descanso por conductor"
         hint=${"Límites de referencia (se cambian en Configuración → Fatiga y gravedad): manejo máximo " + L.max_drive_day + " h por día, jornada máxima " + L.max_span + " h (del primer arranque al último corte), descanso mínimo " + L.min_rest + " h entre jornadas, hasta " + L.max_days_row + " días seguidos y manejo continuo de hasta " + L.max_continuous + " h (pausas de menos de " + (L.pause_min || 15) + " min no cortan). Nivel: Alta si incumple 3 o más, Media si incumple alguno."}>
         <div className="readouts compact inset">
-          <${Kpi} label="Fatiga alta" value=${n0(rows.filter(d => d.level === "alta").length)} sub=${html`<span>3 o más límites superados</span>`} />
+          <${Kpi} label="Con muchos límites superados" value=${n0(rows.filter(d => d.level === "alta").length)} sub=${html`<span>3 o más límites de jornada (factor de contexto)</span>`} />
           <${Kpi} label=${"Días con más de " + L.max_drive_day + " h de manejo"} value=${n0(GI.sum(rows, d => d.longDays))} sub=${html`<span>en ${n0(rows.filter(d => d.longDays).length)} conductores</span>`} />
           <${Kpi} label=${"Descansos de menos de " + L.min_rest + " h"} value=${n0(GI.sum(rows, d => d.shortRests))} sub=${html`<span>en ${n0(rows.filter(d => d.shortRests).length)} conductores</span>`} />
         </div>
@@ -367,7 +367,7 @@
         })()}
         <${DataTable} rowKey=${r => r.id} rows=${rows} limit=${20} defaultSort=${{ key: "flags", dir: "desc" }} onRowClick=${r => (onRow ? onRow(r.id) : setSel(r))} columns=${[
           { key: "name", label: "Conductor" },
-          { key: "flags", label: "Fatiga", value: r => r.flags * 1000 + r.longDays + r.shortRests, fmt: r => levelTag(r.level) },
+          { key: "flags", label: "Límites de jornada", value: r => r.flags * 1000 + r.longDays + r.shortRests, fmt: r => levelTag(r.level) },
           { key: "days", label: "Días trabajados", align: "num" },
           { key: "avgDay", label: "Manejo prom./día", align: "num", fmt: r => n1(r.avgDay) + " h" },
           { key: "maxDay", label: "Máx. en un día", align: "num", fmt: r => html`<span className=${r.maxDay > L.max_drive_day ? "delta bad" : ""}>${n1(r.maxDay)} h</span>` },
@@ -459,7 +459,7 @@
       <div className="readouts">
         <${Kpi} label="Hora más riesgosa" value=${top ? DAYS[top.di] + " " + hh(top.h) + " h" : "–"} sub=${html`<span>${top ? factorTxt(top.factor) + " el promedio de " + n2(ex.fleetRate) + " cada 100 km" : "ninguna supera ×1,5"}</span>`} />
         <${Kpi} label="Recorridos con tráfico" value=${n0(ex.routes.filter(r => r.drop >= 25).length)} sub=${html`<span>van 25% o más lento en alguna franja</span>`} />
-        <${Kpi} label="Conductores con fatiga alta" value=${n0(rf.fatigue.drivers.filter(d => d.level === "alta").length)} sub=${html`<span>3 o más límites de jornada superados</span>`} />
+        <${Kpi} label="Conductores con muchos límites superados" value=${n0(rf.fatigue.drivers.filter(d => d.level === "alta").length)} sub=${html`<span>3 o más límites de jornada superados</span>`} />
         <${Kpi} label="Km de noche" value=${GI.fmtPct((nt.km / ex.totKm) * 100, 0)}
           sub=${html`<span>${nt.factor != null ? "riesgo " + factorTxt(nt.factor) + " el del día" : n0(nt.km) + " km"}</span>`}
           hint="Noche real: entre la puesta y la salida del sol en la ubicación y la fecha de cada viaje (cambia con la estación y la latitud)." />

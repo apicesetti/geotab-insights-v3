@@ -1,5 +1,5 @@
 // Pestaña "Fatiga": jornadas en curso contra los límites (Ahora), riesgo del
-// próximo turno, jornadas con señales de fatiga y su seguimiento (Casos), el
+// próximo turno, jornadas con indicadores de fatiga y su seguimiento (Casos), el
 // resumen por conductor y la ficha de fatiga de cada conductor.
 (function (GI) {
   "use strict";
@@ -36,8 +36,8 @@
     const l = GI.fiLevel(v, fz);
     return html`<span className=${"ft-fi ft-fi-" + l.replace(" ", "-")} title=${"Índice de fatiga estimado: " + l}>${Math.round(v)}</span>`;
   }
-  function sigChips(j, small) {
-    return html`<span className="ft-sigs">${j.signals.map(s => html`<span key=${s.key} className=${"ft-sig" + (s.key === "camara" ? " cam" : s.key === "ident" ? " ident" : "") + (small ? " sm" : "")} title=${s.text}>${s.label}</span>`)}</span>`;
+  function sigChips(j, small, kind) {
+    return html`<span className="ft-sigs">${(kind ? j.signals.filter(s => (kind === "fat" ? s.fat : !s.fat)) : j.signals).map(s => html`<span key=${s.key} className=${"ft-sig" + (s.fat ? " fat" : s.key === "ident" ? " ident" : " ctx") + (small ? " sm" : "")} title=${s.text}>${s.label}</span>`)}</span>`;
   }
   function DriverLink({ view, id, onDriver }) {
     return html`<button className="btn link ft-name" onClick=${e => { e.stopPropagation(); onDriver(id); }}>${drvName(view, id)}</button>`;
@@ -675,7 +675,11 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
       </div>
       ${(j.signals.some(x => x.key === "ident") || identRec) && onIdent ? html`<${IdentPanel} view=${view} api=${api} j=${j} shifts=${shifts || []} rec=${identRec} userName=${userName} onSaved=${onIdent} allTrips=${allTrips} />` : null}
       <p className="ft-story">${shiftStory(j, fz)}</p>
-      ${j.signals.length ? html`<ul className="ft-why">${j.signals.map(s => html`<li key=${s.key}><span className=${"ft-sig" + (s.key === "camara" ? " cam" : "")}>${s.label}</span> ${s.text}</li>`)}</ul>` : html`<p className="muted">Esta jornada no tiene señales de fatiga.</p>`}
+      <h3 className="ft-h">Indicadores de fatiga</h3>
+      ${j.fatigue && j.fatigue.length ? html`<ul className="ft-why">${j.fatigue.map(s => html`<li key=${s.key}><span className="ft-sig fat">${s.label}</span> ${s.text}</li>`)}</ul>` : html`<p className="muted">Sin indicadores de fatiga: el índice de fatiga no llegó a alto y no hubo eventos de la regla Fatiga.</p>`}
+      <h3 className="ft-h">Factores de contexto</h3>
+      ${j.signals.some(s => !s.fat) ? html`<ul className="ft-why">${j.signals.filter(s => !s.fat).map(s => html`<li key=${s.key}><span className=${"ft-sig" + (s.key === "ident" ? " ident" : " ctx")}>${s.label}</span> ${s.text}</li>`)}</ul>
+        <p className="small muted">Los factores de contexto (límites de jornada y descanso, horario, cambios de turno) no indican que el conductor esté fatigado: ayudan a entender la jornada.</p>` : html`<p className="muted">Sin factores de contexto.</p>`}
       <${Timeline} j=${j} fz=${fz} />
       <div className="ft-facts">${facts.map(([l, v, bad]) => html`<div key=${l} className=${bad ? "bad" : ""}><span>${l}</span><b>${v}</b></div>`)}</div>
       <div className="ft-follow">
@@ -871,7 +875,8 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
         { key: "dh", label: "Manejo", align: "num", fmt: j => dur(j.dh) },
         { key: "restBefore", label: "Descanso previo", align: "num", fmt: j => (j.restBefore == null ? "–" : html`<span className=${j.restBefore < fz.min_rest ? "delta bad" : ""}>${dur(j.restBefore)}</span>`) },
         { key: "fiPeak", label: "Índice máx.", align: "num", fmt: j => fiTag(j.fiPeak, fz) },
-        { key: "sig", label: "Señales", value: j => j.score, fmt: j => sigChips(j, true) },
+        { key: "sig", label: "Fatiga", value: j => j.score, fmt: j => sigChips(j, true, "fat") },
+        { key: "ctx", label: "Factores de contexto", value: j => j.ctxScore || 0, fmt: j => sigChips(j, true, "ctx") },
         { key: "st", label: "Seguimiento", value: j => (cases.get(j.key) || {}).status || "", fmt: j => { const c = cases.get(j.key); return c ? html`<span className=${"ft-st ft-st-" + c.status.toLowerCase()}>${c.status}</span>` : j.level !== "bajo" ? html`<span className="muted small">sin revisar</span>` : ""; } },
       ]} empty="Sin jornadas en el período." />
       <h3 style=${{ marginTop: "14px" }}>Seguimiento</h3>
@@ -894,24 +899,24 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     const counts = new Map(GI.FATIGUE_SIGNALS.map(s => [s.key, base.filter(j => j.signals.some(x => x.key === s.key)).length]));
     const byDrv = GI.groupBy(rows, j => j.drv);
     const repeat = [...byDrv.values()].filter(l => l.length >= 2).length;
-    return html`<${Panel} title="Jornadas con señales de fatiga"
-      hint=${"Cada fila es una jornada (viajes sin una pausa de " + limits.SPLIT / H + " h o más). Señales: jornada de más de " + limits.max_span + " h, más de " + limits.max_drive_day + " h de manejo, más de " + limits.max_continuous + " h sin una pausa de " + (limits.pause_min || 15) + " min, manejo entre las " + String(limits.low_from).padStart(2, "0") + " y las " + String(limits.low_to).padStart(2, "0") + " h, cambio de turno día ↔ noche con un solo descanso, descanso de menos de " + limits.min_rest + " h o casi todo de día antes de un turno noche, más de " + limits.max_days_row + " días seguidos" + (limits.max_drive_24h > 0 ? ", más de " + limits.max_drive_24h + " h de manejo en 24 h" : "") + (limits.max_work_7d > 0 ? ", más de " + limits.max_work_7d + " h de jornada en 7 días o " + limits.max_work_14d + " h en 14" : "") + (limits.break_after_row > 0 ? ", sin un corte de " + limits.break_after_row + " h después de " + limits.max_days_row + " días" : "") + (limits.pm_low ? ", manejo de 15 a 17 h (vale ½)" : "") + " e índice de fatiga estimado de " + limits.fi_high + " o más. Nivel alto: 3 señales o más; medio: 2. Los eventos de cámara (bostezo, distracción, salida de carril) no son señales: se ven en la jornada como contexto y se analizan en Análisis → Validación del índice."}>
+    return html`<${Panel} title="Jornadas con indicadores de fatiga"
+      hint=${"Cada fila es una jornada (viajes sin una pausa de " + limits.SPLIT / H + " h o más). Indicadores de fatiga: índice de fatiga estimado de " + limits.fi_high + " o más y eventos de la regla Fatiga. Nivel alto: índice alto y algún evento de fatiga, o 2 eventos o más; medio: uno de los dos. Factores de contexto (no indican fatiga): jornada de más de " + limits.max_span + " h, más de " + limits.max_drive_day + " h de manejo, más de " + limits.max_continuous + " h sin una pausa de " + (limits.pause_min || 15) + " min, manejo entre las " + String(limits.low_from).padStart(2, "0") + " y las " + String(limits.low_to).padStart(2, "0") + " h, cambio de turno día ↔ noche con un solo descanso, descanso de menos de " + limits.min_rest + " h o casi todo de día antes de un turno noche, más de " + limits.max_days_row + " días seguidos" + (limits.max_drive_24h > 0 ? ", más de " + limits.max_drive_24h + " h de manejo en 24 h" : "") + (limits.max_work_7d > 0 ? ", más de " + limits.max_work_7d + " h de jornada en 7 días o " + limits.max_work_14d + " h en 14" : "") + (limits.break_after_row > 0 ? ", sin un corte de " + limits.break_after_row + " h después de " + limits.max_days_row + " días" : "") + (limits.pm_low ? ", manejo de 15 a 17 h (vale ½)" : "") + ". Los eventos de cámara de distracción y salida de carril se ven en la jornada como contexto."}>
       ${(() => { const pend = shifts.filter(j => j.signals.some(x => x.key === "ident") && !(idents && idents.has(j.key))); return pend.length ? html`<div className="ft-identbar">
         <span><b>${pend.length === 1 ? "1 jornada" : pend.length + " jornadas"} de más de 20 h para revisar.</b> Con camiones en relevo, si un chofer no pasa su llave el turno se le carga al anterior: puede ser un doble turno real (grave) o un relevo sin identificar.</span>
         <button className="btn primary small" onClick=${() => { setLvl("todas"); setSig(["ident"]); }}>Ver ${pend.length === 1 ? "la jornada" : "las " + pend.length}</button></div>` : null; })()}
       <div className="ft-filters">
-        <${Segmented} value=${lvl} onChange=${setLvl} options=${[{ value: "alto", label: "Nivel alto" }, { value: "medio", label: "Alto y medio" }, { value: "todas", label: "Con alguna señal" }]} />
+        <${Segmented} value=${lvl} onChange=${setLvl} options=${[{ value: "alto", label: "Nivel alto" }, { value: "medio", label: "Alto y medio" }, { value: "todas", label: "Con factores de contexto" }]} />
         <select value=${st} onChange=${e => setSt(e.target.value)} aria-label="Estado">
           <option value="">Todos los estados</option><option value="abiertos">Sin cerrar</option>
           ${STATUS.map(s => html`<option key=${s} value=${s}>${s}</option>`)}
         </select>
         <input type="search" placeholder="Buscar conductor" value=${q} onInput=${e => setQ(e.target.value)} />
       </div>
-      <div className="rd-chips ft-sigfilter" role="group" aria-label="Filtrar por señal">
+      <div className="rd-chips ft-sigfilter" role="group" aria-label="Filtrar por indicador o factor">
         ${GI.FATIGUE_SIGNALS.map(s => html`<button key=${s.key} className=${"rd-chip" + (sig.includes(s.key) ? " on" : "")} disabled=${!counts.get(s.key) && !sig.includes(s.key)}
           onClick=${() => setSig(x => (x.includes(s.key) ? x.filter(k => k !== s.key) : [...x, s.key]))}>${s.label} <span className="muted">${counts.get(s.key)}</span></button>`)}
       </div>
-      <p className="small muted">${n0(rows.length)} jornadas de ${n0(byDrv.size)} conductores${repeat ? html` · <b>${repeat}</b> conductores con 2 o más` : ""}. ${sig.length ? "Se muestran las que tienen todas las señales elegidas." : ""}</p>
+      <p className="small muted">${n0(rows.length)} jornadas de ${n0(byDrv.size)} conductores${repeat ? html` · <b>${repeat}</b> conductores con 2 o más` : ""}. ${sig.length ? "Se muestran las que tienen todos los indicadores y factores elegidos." : ""}</p>
       <${DataTable} rowKey=${j => j.key} rows=${rows} limit=${25} defaultSort=${{ key: "s", dir: "desc" }} onRowClick=${onOpen} rowClass=${j => (j.signals.some(x => x.key === "ident") && !(idents && idents.has(j.key)) ? "ft-row-ident" : "")} columns=${[
         { key: "s", label: "Inicio", fmt: j => html`${dshort(j.s)} <span className="muted">${hm(j.s)}</span>` },
         { key: "drv", label: "Conductor", value: j => drvName(view, j.drv), fmt: j => html`<${DriverLink} view=${view} id=${j.drv} onDriver=${onDriver} />${(byDrv.get(j.drv) || []).length >= 2 ? html` <span className="tag" title="Jornadas en esta lista">${byDrv.get(j.drv).length}</span>` : ""}` },
@@ -921,11 +926,12 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
         { key: "span", label: "Jornada", align: "num", fmt: j => dur(j.span) },
         { key: "dh", label: "Manejo", align: "num", fmt: j => dur(j.dh) },
         { key: "fiPeak", label: "Índice máx.", align: "num", fmt: j => fiTag(j.fiPeak, limits) },
-        { key: "sig", label: "Señales", value: j => j.score, fmt: j => sigChips(j, true) },
+        { key: "sig", label: "Fatiga", value: j => j.score, fmt: j => sigChips(j, true, "fat") },
+        { key: "ctx", label: "Factores de contexto", value: j => j.ctxScore || 0, fmt: j => sigChips(j, true, "ctx") },
         { key: "score", label: "Nivel", align: "num", fmt: j => levelTag(j.level) },
         { key: "st", label: "Estado", value: statusOf, fmt: j => { const c = cases.get(j.key), ir = idents && idents.get(j.key), dub = j.signals.some(x => x.key === "ident");
           return html`${dub && !ir ? html`<div className="ft-st ft-st-ident">A confirmar</div>` : ir ? html`<div className="small">${identWord(view, ir)}</div>` : null}<span className=${"ft-st ft-st-" + statusOf(j).toLowerCase()}>${statusOf(j)}</span>${c && c.owner ? html`<div className="small muted">${c.owner}</div>` : ""}`; } },
-      ]} empty="No hay jornadas con estas señales en el período." />
+      ]} empty="No hay jornadas con estos indicadores o factores en el período." />
     <//>`;
   }
 

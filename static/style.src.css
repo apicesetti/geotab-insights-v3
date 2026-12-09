@@ -841,3 +841,8 @@ tr.ft-row-ident td { background: #fffaeb; }
 
 /* ---------- Descargas de conductores ---------- */
 .dl-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- Fatiga: indicadores vs factores de contexto ---------- */
+.ft-sig.fat { background: #ffe8e3; color: #a3301b; border-color: #fe5a3f; font-weight: 500; }
+.ft-sig.ctx { background: var(--canvas); color: var(--text); border-color: var(--rule); }
+.ft-h { font-size: 14px; font-weight: 500; color: var(--accent); margin: 12px 0 4px; }

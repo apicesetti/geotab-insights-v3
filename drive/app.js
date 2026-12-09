@@ -391,7 +391,7 @@
         <span class="mj-tag mj-fi-${(lvl || "na").replace(" ", "-")}">${esc(FI_TXT[lvl] || "Sin datos")}</span></div>
       <p class="mj-hint">Índice estimado: sube mientras trabajás (más de madrugada) y baja mientras descansás. Alto desde ${f.limits.fi_high}.</p>
       ${extra}
-      ${sig.length ? `<h3>Señales de tus últimas jornadas</h3><ul class="mj-list">${sig.map(j => `<li><b>${new Date(j.s).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" })}</b> ${j.signals.map(s => esc(s.text)).join("; ")}</li>`).join("")}</ul>` : `<p class="mj-sub">Sin señales de fatiga en tus últimas jornadas.</p>`}
+      ${sig.length ? `<h3>Factores de contexto de tus últimas jornadas</h3><ul class="mj-list">${sig.map(j => `<li><b>${new Date(j.s).toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short" })}</b> ${j.signals.map(s => esc(s.text)).join("; ")}</li>`).join("")}</ul>` : `<p class="mj-sub">Sin factores de contexto en tus últimas jornadas.</p>`}
     </section>`;
   }
 
