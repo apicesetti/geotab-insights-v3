@@ -61,6 +61,27 @@
         return { dk, label: GI.bucketLabel(dk, "day"), km: c.km, rate: c.km > 0 ? (n / c.km) * 100 : null, idlePct: k.idlePct };
       });
     }, [imp]);
+    // Jornadas con índice de fatiga alto: % de las jornadas que empiezan en cada ventana (mismo criterio que Fatiga y el informe)
+    const fat = useMemo(() => {
+      if (!imp.days || !GI.buildShifts) return null;
+      try {
+        let ids = view.model.devices.map(d => d.id);
+        if (m.group_ids && m.group_ids.length) {
+          const g = view.model.gr.expand(m.group_ids);
+          ids = view.model.devices.filter(d => GI.deviceInGroups(d, g)).map(d => d.id);
+        }
+        const bSet = new Set(GI.dayRange(imp.beforeRange[0], imp.beforeRange[1])), aSet = new Set(GI.dayRange(imp.afterRange[0], imp.afterRange[1]));
+        const c = { b: [0, 0], a: [0, 0] };
+        for (const j of GI.buildShifts(view.model, new Set(ids), null, {}).shifts) {
+          const w = bSet.has(j.dk) ? c.b : aSet.has(j.dk) ? c.a : null;
+          if (!w) continue;
+          w[1]++;
+          if (j.signals.some(x => x.key === "indice")) w[0]++;
+        }
+        const pct = x => (x[1] ? (x[0] / x[1]) * 100 : null);
+        return { b: pct(c.b), a: pct(c.a), nb: c.b[0] + " de " + c.b[1], na: c.a[0] + " de " + c.a[1], ch: GI.pctChange(pct(c.b), pct(c.a)) };
+      } catch (e) { console.warn("[Geotab Insights] hitos: fatiga", e); return null; }
+    }, [imp]);
     const rolling = (arr, key, w) => arr.map((_, i) => {
       const win = arr.slice(Math.max(0, i - w + 1), i + 1);
       const km = GI.sum(win, x => x.km);
@@ -107,11 +128,12 @@
             { k: "risk", label: "Índice de riesgo (pts/100 km)", b: imp.before.risk, a: imp.after.risk, ch: imp.riskChange },
             { k: "idle", label: "% ralentí", b: imp.before.idlePct, a: imp.after.idlePct, ch: imp.idleChange },
             { k: "l100", label: "Consumo L/100 km", b: imp.before.l100, a: imp.after.l100, ch: imp.l100Change },
+            ...(fat ? [{ k: "fat", label: "Jornadas con índice de fatiga alto", pct: true, b: fat.b, a: fat.a, ch: fat.ch, nb: fat.nb, na: fat.na }] : []),
             ...imp.catRows.map(r => ({ k: "c" + r.cat, label: GI.catLabel(r.cat) + " /100 km", b: r.before, a: r.after, ch: r.change, nb: r.nBefore, na: r.nAfter })),
           ]} defaultSort=${{ key: "order", dir: "asc" }} columns=${[
             { key: "label", label: "Métrica", value: () => 0 },
-            { key: "b", label: "Antes", align: "num", fmt: r => html`${n2(r.b)}${r.nb != null ? html` <span className="muted">(${r.nb})</span>` : ""}`, value: () => 0 },
-            { key: "a", label: "Después", align: "num", fmt: r => html`${n2(r.a)}${r.na != null ? html` <span className="muted">(${r.na})</span>` : ""}`, value: () => 0 },
+            { key: "b", label: "Antes", align: "num", fmt: r => html`${r.pct ? GI.fmtPct(r.b, 1) : n2(r.b)}${r.nb != null ? html` <span className="muted">(${r.nb})</span>` : ""}`, value: () => 0 },
+            { key: "a", label: "Después", align: "num", fmt: r => html`${r.pct ? GI.fmtPct(r.a, 1) : n2(r.a)}${r.na != null ? html` <span className="muted">(${r.na})</span>` : ""}`, value: () => 0 },
             { key: "ch", label: "Cambio", align: "num", fmt: r => html`<${Delta} value=${r.ch} goodWhenDown />`, value: () => 0 },
           ]} />
           <${ChartView} height=${230} config=${{
