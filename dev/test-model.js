@@ -331,7 +331,9 @@ assert.strictEqual(GI.durationToHours("00:11:42.0300000").toFixed(4), (11 / 60 +
   const nx = r3.sims.get("L").next;
   assert.ok(nx && nx.start > T(21, 14) && nx.needRest >= 8 && nx.needRest <= 30, JSON.stringify(nx && { s: new Date(nx.start).toString(), r: nx.needRest, p: nx.peak }));
   // en vivo: el vehículo está manejando hace 4 min (todavía no hay viaje registrado)
-  const lt = GI.liveTrips(fm, trips, [{ d: "v1", r: null, driving: true, since: now - 4 * 60000 }], 36, now);
+  const lt = GI.liveTrips(fm, trips, [{ d: "v1", r: null, driving: true, since: now - 4 * 60000, at: now - 60000 }], 36, now);
+  { const stale = GI.liveTrips(fm, trips, [{ d: "v1", r: null, driving: true, since: now - 4 * 60000, at: now - 11 * 3600000 }], 36, now);
+    assert.ok(![...stale.values()].some(a => a.some(t => t.live)), "estado manejando viejo no genera viaje en curso"); }
   const live = GI.buildShifts(fm, new Set(["v1"]), null, { now, tripsByDevice: lt }).shifts.find(j => j.open);
   assert.ok(live.live && GI.shiftProgress(live, limits, now).driving);
 }
