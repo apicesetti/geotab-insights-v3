@@ -501,6 +501,7 @@
 
   // Viajes para "Ahora": los del período hasta hace `hours`, los recientes
   // traídos en vivo y, si el vehículo está manejando, un viaje en curso.
+  const LIVE_STALE_MS = 20 * 60000;
   function liveTrips(model, recent, status, hours, now) {
     const cut = now - hours * H;
     const by = new Map();
@@ -511,6 +512,9 @@
     for (const st of status || []) {
       // Equipo sin comunicación: su último estado puede ser viejo (no inventar un viaje)
       if (st.comm === false || !st.driving || !(st.since < now)) continue;
+      // Estado viejo: DeviceStatusInfo puede quedar en "manejando" con la fecha del último dato
+      // (equipo dormido con el motor apagado). Manejando de verdad manda datos cada pocos minutos.
+      if (st.at == null || now - st.at > LIVE_STALE_MS) continue;
       const arr = by.get(st.d) || [];
       const last = arr[arr.length - 1];
       if (last && last.e > st.since) continue; // el viaje ya está registrado
