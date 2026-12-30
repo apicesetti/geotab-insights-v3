@@ -56,9 +56,29 @@
     const parent = await groupParents(api);
     return deepestOnly([...ids], parent);
   }
+  // Grupos de acceso a datos del usuario que está guardando (vacío si no se pudo saber).
+  let _myGroups = null;
+  async function myGroups(api) {
+    if (_myGroups) return _myGroups;
+    const name = GI._mgSession && GI._mgSession.userName;
+    if (!name) return [];
+    const u = ((await api.call("Get", { typeName: "User", search: { name }, propertySelector: { fields: ["id", "companyGroups"], isIncluded: true } })) || [])[0];
+    _myGroups = ((u && u.companyGroups) || []).map(GI.idOf).filter(Boolean);
+    return _myGroups;
+  }
+  // MyGeotab rechaza ("AddInData is outside user scope") un registro con grupos fuera del alcance de
+  // quien guarda. Un usuario con acceso a solo algunos grupos guarda con los grupos de los demás que
+  // caen dentro de los suyos, más los propios: lo ven él, los usuarios de esos grupos y los de nivel empresa.
   async function shareGroups(api) {
-    try { return (await userScopeGroups(api)).map(id => ({ id })); }
-    catch (e) { return ACCESS_GROUPS; }
+    try {
+      const all = await userScopeGroups(api);
+      const mine = await myGroups(api).catch(() => []);
+      if (!mine.length || mine.includes("GroupCompanyId")) return all.map(id => ({ id }));
+      const parent = await groupParents(api);
+      const mineSet = new Set(mine);
+      const inScope = id => mineSet.has(id) || ancestorsOf(id, parent).some(a => mineSet.has(a));
+      return deepestOnly(all.filter(inScope).concat(mine), parent).map(id => ({ id }));
+    } catch (e) { return ACCESS_GROUPS; }
   }
 
   // ¿Qué usuarios no ven la configuración? (grupos de acceso que no están en
