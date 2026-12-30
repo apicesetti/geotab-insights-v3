@@ -4,44 +4,44 @@
 <meta charset="UTF-8" />
 <title>Insights by Cesetti</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/style.css?v=3.38.0">
+<link rel="stylesheet" href="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/style.css?v=3.38.1">
 </head>
 <body>
 <div id="gi3-root"><div class="splash">Esta página está pensada para abrirse como Add-In dentro de MyGeotab.</div></div>
 
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/react.production.min.js"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/react-dom.production.min.js"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/htm.umd.js"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/chart.umd.min.js"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/leaflet.js"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/vendor/leaflet-heat.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/react.production.min.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/react-dom.production.min.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/htm.umd.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/chart.umd.min.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/leaflet.js"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/vendor/leaflet-heat.js"></script>
 
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/util.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/catalog.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/storage.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/data.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/model.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/exposure.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/riskfactors.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/hotspots.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/roads.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/fatigue.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/benchmark.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/manage.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/core/corridors.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/components.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/glossary.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/tabs.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/exposure.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/myperf.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/roads.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/fatigue.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/milestones.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/manage.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/exports.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/report.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/corridors.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/config.js?v=3.38.0"></script>
-<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/3aed663147ff759638e4d1fcf8355f63ee01671f/static/js/ui/app.js?v=3.38.0"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/util.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/catalog.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/storage.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/data.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/model.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/exposure.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/riskfactors.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/hotspots.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/roads.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/fatigue.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/benchmark.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/manage.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/core/corridors.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/components.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/glossary.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/tabs.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/exposure.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/myperf.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/roads.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/fatigue.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/milestones.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/manage.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/exports.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/report.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/corridors.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/config.js?v=3.38.1"></script>
+<script src="https://raw.githack.com/apicesetti/geotab-insights-v3/be4a463ccf6932d1adb818791162a9042c59298f/static/js/ui/app.js?v=3.38.1"></script>
 </body>
 </html>
