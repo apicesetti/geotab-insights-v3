@@ -702,11 +702,24 @@ tr.ft-row-ident td { background: #fffaeb; }
 .ft-id-lab { font-size: 13px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ft-id-track { position: relative; height: 30px; background: var(--sunken); border-radius: 5px; touch-action: none; }
 .ft-id-seg { position: absolute; top: 3px; height: 24px; border-radius: 3px; min-width: 2px; font-size: 12px; font-weight: 500; color: #fff; line-height: 24px; padding: 0 6px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
-.ft-id-seg.same, .ft-id-legend i.same { background: #0078d3; }
-.ft-id-seg.inf, .ft-id-legend i.inf { background: repeating-linear-gradient(135deg, #fe5a3f 0 7px, #fe8b78 7px 14px); }
-.ft-id-seg.oth, .ft-id-legend i.oth { background: #fe5a3f; }
-.ft-id-seg.x, .ft-id-legend i.x { background: #66788c; }
+.ft-id-seg.a, .ft-id-legend i.a { background: #0078d3; }
+.ft-id-seg.b, .ft-id-legend i.b { background: #fe5a3f; }
+.ft-id-seg.inf, .ft-id-legend i.inf { background: repeating-linear-gradient(135deg, #f9ba00 0 7px, #fcd566 7px 14px); color: #3c2a00; }
+.ft-id-seg.x, .ft-id-legend i.x { background: #8a97a6; }
 .ft-id-seg.none, .ft-id-legend i.none { background: #d1d6dd; color: #3c5164; }
+.ft-id-seg.moved, .ft-id-legend i.moved { background: repeating-linear-gradient(135deg, #cfe4f7 0 7px, #eaf3fc 7px 14px); color: #0b4a80; box-shadow: inset 0 0 0 1px #0078d3; }
+.ft-id-seg.clash { box-shadow: inset 0 0 0 3px #c2381f; }
+.ft-id-legend i.clash { background: #fff; box-shadow: inset 0 0 0 2px #c2381f; }
+.ft-id-lab small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.ft-id-lab small.neg { color: #c2381f; }
+.ft-id-row.veh { padding-bottom: 6px; border-bottom: 1px dashed var(--rule-strong); margin-bottom: 2px; }
+.ft-id-proof.con { border-color: #f0a99c; background: #fff5f3; }
+.ft-id-tag.con { color: #c2381f; }
+.ft-id-bit { display: block; color: var(--text-2); }
+.ft-id-bit.pro { color: #1f6b3a; }
+.ft-id-bit.con { color: #c2381f; }
+.ft-id-cand.neg:not(.on) { opacity: .75; }
+.ft-id-cand > span > select { display: block; margin-top: 4px; max-width: 100%; }
 .ft-id-handle { position: absolute; top: -3px; width: 14px; height: 36px; margin-left: -7px; border: 2px solid #25477b; border-radius: 5px; background: #fff; cursor: ew-resize; padding: 0; touch-action: none; z-index: 2; }
 .ft-id-handle:focus-visible { outline: 3px solid #0078d3; outline-offset: 1px; }
 .ft-id-marks { position: relative; height: 22px; }

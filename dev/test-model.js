@@ -616,7 +616,8 @@ assert.strictEqual(GI.durationToHours("00:11:42.0300000").toFixed(4), (11 / 60 +
   assert.strictEqual(inf.D, "b2E7");
   assert.strictEqual(inf.other, "b946");
   assert.strictEqual(new Date(inf.from).toISOString(), "2026-11-03T22:39:09.000Z"); // 19:39
-  assert.ok(inf.to >= T("2026-11-04T08:29:15") && inf.to <= T("2026-11-04T09:14:49"), "fin " + new Date(inf.to).toISOString());
+  // el tramo termina al final de su último viaje (antes de que vuelva el chofer de la jornada)
+  assert.strictEqual(new Date(inf.to).toISOString(), "2026-11-04T08:29:08.000Z");
   assert.strictEqual(inf.conf, "alta");
   assert.deepStrictEqual(inf.proofs.map(p => p.kind).join(), "llegada,lejos,salida,vuelve,estilo");
   assert.strictEqual(inf.n, 5);

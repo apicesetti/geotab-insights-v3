@@ -1,0 +1,35 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Panel de relevo (prueba)</title>
+<link rel="stylesheet" href="../static/style.css"></head><body><div id="gi3-root"><div id="app" style="max-width:1080px;margin:20px auto"></div></div>
+<script src="../static/vendor/react.production.min.js"></script>
+<script src="../static/vendor/react-dom.production.min.js"></script>
+<script src="../static/vendor/htm.umd.js"></script>
+<script src="../static/vendor/chart.umd.min.js"></script>
+<script src="../static/vendor/leaflet.js"></script>
+<script src="../static/js/core/util.js"></script>
+<script src="../static/js/core/catalog.js"></script>
+<script src="../static/js/core/storage.js"></script>
+<script src="../static/js/core/data.js"></script>
+<script src="../static/js/core/model.js"></script>
+<script src="../static/js/core/fatigue.js"></script>
+<script src="../static/js/ui/components.js"></script>
+<script src="../static/js/ui/fatigue.js"></script>
+<script>
+// Caso real anonimizado (dev/fixtures/relevo-caso1.json) para ver el panel sin MyGeotab.
+fetch("fixtures/relevo-caso1.json").then(r => r.json()).then(raw => {
+  const GI = window.GI, h = GI.html;
+  const trips = new Map(Object.entries(raw));
+  const keys = [];
+  for (const [d, L] of trips) { let last = null; for (const t of L) { if (t.r && t.r !== last) keys.push({ t: t.s - 5000, d, r: t.r }); if (t.r) last = t.r; } }
+  const names = { dA: "CHOFER A (asignado)", dB: "CHOFER B (relevo)", dC: "CHOFER C" };
+  const devs = { vD: "AA000AA", v2: "AA000AB", v3: "AA000AC", v4: "AA000AD", v5: "AA000AE", v6: "AA000AF" };
+  const view = { model: { settings: {}, tripsByDevice: trips, driverName: new Map(Object.entries(names)), devById: new Map(Object.entries(devs).map(([id, name]) => [id, { id, name }])) } };
+  const api = { call: async () => [], multiCall: async () => [] };
+  GI.loadDriverChangesWindows = async () => [keys];
+  const own = trips.get("vD").filter(t => t.r === "dA");
+  const j = { key: "j1", drv: "dA", s: own[0].s, e: own[own.length - 1].e, trips: own, devices: ["vD"], dk: "2026-12-29", signals: [] };
+  const rec = new URLSearchParams(location.search).get("rec") ? { id: "x", outcome: "relevo", drv: "dA", d: "vD", s: j.s, e: j.e, other: "dB", from: trips.get("vD").find(t => t.s === Date.parse("2026-12-29T19:21:11.053Z")).s, at: Date.parse("2026-12-30T04:42:08.000Z"), by: "Martin", src: "cliente", note: "correo del cliente 30/12", updated_at: "2026-12-30T12:00:00Z" } : null;
+  function App() { const [r, setR] = React.useState(rec); return h`<${GI.IdentPanel} view=${view} api=${api} j=${j} shifts=${[]} rec=${r} userName="Martin" onSaved=${setR} />`; }
+  GI.saveIdent = async r => ({ ...r, id: "x", updated_at: new Date().toISOString() });
+  ReactDOM.createRoot(document.getElementById("app")).render(h`<${App} />`);
+});
+</script></body></html>
