@@ -788,8 +788,83 @@
     const a = distKm(pt, pos.from), b = distKm(pt, pos.to);
     return a == null ? b : b == null ? a : Math.min(a, b);
   };
+  // Viajes con llave de un conductor en otros vehículos (no D) que se superponen con [a, b]:
+  // si manejaba otro vehículo, no pudo manejar D en ese rato. Se ignoran los movimientos mínimos.
+  function busyElsewhere(tripsByDevice, D, drv, a, b, fz) {
+    const out = [];
+    if (!drv || !(b > a)) return out;
+    for (const [O, trips] of tripsByDevice) {
+      if (O === D) continue;
+      for (let i = Math.max(0, upper(trips, a - 12 * H) - 1); i < trips.length && trips[i].s < b; i++) {
+        const t = trips[i];
+        // superposición de más de 5 min (los bordes de un relevo se tocan)
+        if (t.r !== drv || Math.min(t.e, b) - Math.max(t.s, a) < 5 * MIN || isMicro(t, fz)) continue;
+        const L = out[out.length - 1];
+        if (L && L.dev === O && t.s - L.e < H) { L.e = Math.max(L.e, t.e); continue; }
+        out.push({ dev: O, s: t.s, e: t.e });
+      }
+    }
+    return out.sort((x, y) => x.s - y.s);
+  }
+  // Paradas de D dentro de la jornada: posibles puntos de relevo (cortas incluidas).
+  function stopsOf(dTrips, s, e) {
+    const out = [];
+    for (let i = 1; i < dTrips.length; i++) {
+      const p = dTrips[i - 1], t = dTrips[i];
+      if (t.s < s || p.e > e) continue;
+      if (t.s - p.e >= MIN) out.push({ a: p.e, b: t.s, h: (t.s - p.e) / H, x: p.x, y: p.y, before: p.r || null, after: t.r || null });
+    }
+    return out;
+  }
+  // Pruebas a favor y en contra de que `drv` haya manejado D de `from` a `to`.
+  function identCheck(j, tripsByDevice, keys, D, drv, from, to, o) {
+    o = o || {};
+    const fz = o.fz || {};
+    const pro = [], con = [];
+    if (!drv || from == null || to == null) return { pro, con };
+    const dTrips = tripsByDevice.get(D) || [];
+    for (const c of busyElsewhere(tripsByDevice, D, drv, from, to, fz))
+      con.push({ kind: "ocupado", strong: true, drv, dev: c.dev, t: Math.max(c.s, from), s: c.s, e: c.e });
+    // estuvo junto a D (llegó o pasó su llave cerca) en las horas antes del tramo, con D parado
+    let near = null;
+    for (const [O, trips] of tripsByDevice) {
+      if (O === D) continue;
+      for (let i = Math.max(0, upper(trips, from - 8 * H) - 1); i < trips.length && trips[i].s < from + 15 * MIN; i++) {
+        const t = trips[i];
+        if (t.r !== drv || t.x == null || t.e < from - 8 * H || t.e > from + 15 * MIN) continue;
+        const p = posAt(dTrips, t.e);
+        if (!p || p.moving) continue;
+        const km = distKm(t, p.p);
+        if (km != null && km <= NEAR_KM && (!near || t.e > near.t)) near = { kind: "cerca", strong: true, drv, dev: O, t: t.e, km, dep: (dTrips[upper(dTrips, t.e)] || {}).s || null };
+      }
+    }
+    if (near) pro.push(near);
+    // ya manejó este mismo vehículo con su llave (ese día o los anteriores)
+    const own = dTrips.filter(t => t.r === drv && t.s >= j.s - 72 * H && t.s < to && !isMicro(t, fz));
+    if (own.length) {
+      const days = new Set(own.map(t => GI.dayKey(t.s)));
+      pro.push({ kind: "mismo", strong: false, drv, t: own[own.length - 1].s, n: own.length, days: days.size, last: own[own.length - 1] });
+    }
+    // horario habitual en D
+    const hb = (o.habits || []).find(h => h.drv === drv);
+    if (hb) {
+      const d = new Date(from), m = d.getHours() * 60 + d.getMinutes();
+      const diff = Math.min(Math.abs(m - hb.startMin) % 1440, 1440 - Math.abs(m - hb.startMin) % 1440);
+      if (diff <= 120) pro.push({ kind: "habito", strong: false, drv, startMin: hb.startMin, n: hb.n });
+    }
+    // se fue del vehículo al terminar el tramo
+    for (const k of keys || []) {
+      if (k.r !== drv || k.d === D || k.t < to - H || k.t > to + 6 * H) continue;
+      const po = posAt(tripsByDevice.get(k.d) || [], k.t), pd = posAt(dTrips, k.t);
+      if (!po || po.moving || !pd) continue;
+      const km = minDist(po.p, pd);
+      if (km != null && km <= NEAR_KM) { pro.push({ kind: "salida", strong: false, drv, dev: k.d, t: k.t }); break; }
+    }
+    return { pro, con };
+  }
   function identInfer(j, tripsByDevice, keys, o) {
     o = o || {};
+    const fz = o.fz || {};
     const by = new Map();
     for (const t of j.trips || []) by.set(t.d, (by.get(t.d) || 0) + (t.dh || 0) + 1e-6);
     const D = [...by.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || (j.devices || [])[0];
@@ -797,8 +872,27 @@
     if (!D || !dTrips.length) return null;
     const proofs = [];
     const drvKeys = (keys || []).filter(k => k.r === j.drv).sort((a, b) => a.t - b.t);
-    // 1) llegadas de otro conductor junto a D parado
-    const arrivals = [];
+    const stops = stopsOf(dTrips, j.s, j.e);
+    // fin del tramo: vuelve a pasar su llave en D, o llega a D en otro vehículo
+    const backFrom = from => {
+      let back = null;
+      const re = drvKeys.find(k => k.d === D && k.t > from + 30 * MIN && k.t <= j.e + 30 * MIN);
+      if (re) back = { t: re.t, how: "llave" };
+      for (const [O, trips] of tripsByDevice) {
+        if (O === D) continue;
+        for (let i = Math.max(0, upper(trips, from) - 1); i < trips.length && trips[i].s < j.e + 6 * H; i++) {
+          const t = trips[i];
+          if (t.r !== j.drv || t.e <= from + 30 * MIN || t.e > j.e + 6 * H || (back && t.e >= back.t)) continue;
+          const p = posAt(dTrips, t.e);
+          if (p && !p.moving && (distKm(t, p.p) ?? 99) <= NEAR_KM) { back = { t: t.e, how: "llega", dev: O }; break; }
+        }
+      }
+      return back;
+    };
+    // el fin del tramo es el final del último viaje de D antes del regreso (no el arranque siguiente)
+    const lastEnd = (from, lim) => { let e = null; for (const t of dTrips) { if (t.s >= from - MIN && t.s < lim && t.r === j.drv) e = Math.max(e || 0, t.e); } return e; };
+    // 1) llegadas de otro conductor junto a D parado (en otro vehículo, o pasando su llave cerca)
+    const arrivals = [], excluded = new Map();
     for (const [O, trips] of tripsByDevice) {
       if (O === D || !trips.length) continue;
       for (let i = Math.max(0, upper(trips, j.s - 6 * H) - 1); i < trips.length && trips[i].s < j.e; i++) {
@@ -810,14 +904,30 @@
         if (dk == null || dk > NEAR_KM) continue;
         const dep = dTrips[upper(dTrips, t.e)];
         if (!dep || dep.s - t.e > 3 * H || dep.s > j.e - H) continue;
+        // un viaje sin conductor identificado no es "otro conductor": no dice si se quedó
         const next = trips[i + 1];
-        const stays = !next || next.r !== t.r || next.s > dep.s + 30 * MIN;
-        arrivals.push({ t: t.e, dev: O, drv: t.r, km: dk, dep: dep.s, stays, leftWith: next && next.r !== t.r && next.s < dep.s + 30 * MIN ? next.r : null });
+        const leftWith = next && next.r && next.r !== t.r && next.s < dep.s + 30 * MIN ? next.r : null;
+        arrivals.push({ t: t.e, dev: O, drv: t.r, km: dk, dep: dep.s, leftWith });
       }
     }
-    arrivals.sort((a, b) => (b.stays - a.stays) || (a.t - b.t));
-    const arrival = arrivals[0] || null;
-    // 2) el chofer de la jornada en otro vehículo (mientras D anda, o lejos de D)
+    // por conductor, la última llegada antes de que D arranque
+    const byDrv = new Map();
+    for (const a of arrivals) { const b = byDrv.get(a.drv + "|" + a.dep); if (!b || a.t > b.t) byDrv.set(a.drv + "|" + a.dep, a); }
+    // primero quien ya manejó D con su llave en los días previos o suele trabajar en este horario
+    const recentOwn = new Map(); // otros conductores que manejaron D con su llave en los días previos
+    for (const t of dTrips) if (t.r && t.r !== j.drv && t.s >= j.s - 72 * H && t.s < j.e && !isMicro(t, fz)) recentOwn.set(t.r, (recentOwn.get(t.r) || 0) + 1);
+    const known = d => (recentOwn.has(d) ? 2 : 0) + ((o.others || []).some(h => h.drv === d) ? 1 : 0);
+    const cand = [...byDrv.values()].sort((a, b) => (!!a.leftWith - !!b.leftWith) || (known(b.drv) - known(a.drv)) || (a.t - b.t));
+    // 2) descartar a quien manejaba otro vehículo con su llave durante el tramo
+    let arrival = null, back = null;
+    for (const a of cand) {
+      const bk = backFrom(a.dep);
+      const to = Math.min(bk ? bk.t : j.e, j.e);
+      const busy = busyElsewhere(tripsByDevice, D, a.drv, a.dep, to, fz);
+      if (busy.length) { if (!excluded.has(a.drv)) excluded.set(a.drv, { drv: a.drv, busy, arrival: a }); continue; }
+      if (!arrival) { a.stays = true; arrival = a; back = bk; }
+    }
+    // 3) el chofer de la jornada en otro vehículo (mientras D anda, o lejos de D)
     let away = null;
     const awayFrom = arrival ? arrival.dep : j.s + 2 * H;
     for (const k of drvKeys) {
@@ -827,39 +937,29 @@
       const km = here ? minDist(here, pd) : null;
       if ((pd && pd.moving) || (km != null && km > FAR_KM)) { away = { t: k.t, dev: k.d, km, moving: !!(pd && pd.moving) }; break; }
     }
-    // inicio del tramo
     let from = arrival ? arrival.dep : null;
     if (from == null && away) {
       const pd = posAt(dTrips, away.t);
       from = pd && pd.moving ? pd.to.s : (dTrips[upper(dTrips, away.t)] || {}).s || null;
     }
-    if (from == null && o.habit && o.habit.from != null) from = o.habit.from;
-    if (from == null) return { D, conf: "baja", proofs, from: null, to: null, other: o.habit ? o.habit.drv || null : null, candidates: cands([], o) };
-    // 3) fin: vuelve a pasar su llave en D, o llega a D en otro vehículo
-    let back = null;
-    const re = drvKeys.find(k => k.d === D && k.t > from + 30 * MIN && k.t <= j.e + 30 * MIN);
-    if (re) back = { t: re.t, how: "llave" };
-    for (const [O, trips] of tripsByDevice) {
-      if (O === D) continue;
-      for (let i = Math.max(0, upper(trips, from) - 1); i < trips.length && trips[i].s < j.e; i++) {
-        const t = trips[i];
-        if (t.r !== j.drv || t.e <= from + 30 * MIN || t.e > j.e || (back && t.e >= back.t)) continue;
-        const p = posAt(dTrips, t.e);
-        if (p && !p.moving && (distKm(t, p.p) ?? 99) <= NEAR_KM) { back = { t: t.e, how: "llega", dev: O }; break; }
-      }
-    }
-    let to = back ? back.t : o.habit && o.habit.to != null && o.habit.to > from ? o.habit.to : j.e;
+    const habitOk = o.habit && o.habit.from != null && !(o.habit.drv && busyElsewhere(tripsByDevice, D, o.habit.drv, o.habit.from, o.habit.to || j.e, fz).length);
+    if (from == null && habitOk) from = o.habit.from;
+    if (from == null) return { D, conf: "baja", proofs, from: null, to: null, other: habitOk ? o.habit.drv || null : null, stops, excluded: [...excluded.values()], candidates: cands([], o, recentOwn, excluded) };
+    if (!arrival) back = backFrom(from);
+    let to = back ? back.t : habitOk && o.habit.to != null && o.habit.to > from ? o.habit.to : j.e;
     to = Math.min(to, j.e);
+    const le = lastEnd(from, to + MIN);
+    if (le != null && le > from) to = le;
     // 4) salida: otro conductor pasa su llave junto a D al final del tramo
     let departure = null;
     for (const k of keys || []) {
-      if (!k.r || k.r === j.drv || k.d === D || k.t < to - H || k.t > to + 3 * H) continue;
+      if (!k.r || k.r === j.drv || k.d === D || k.t < to - H || k.t > to + 6 * H || excluded.has(k.r)) continue;
       const po = posAt((tripsByDevice && tripsByDevice.get(k.d)) || [], k.t), pd = posAt(dTrips, k.t);
       if (!po || po.moving || !pd) continue;
       const km = minDist(po.p, pd);
-      if (km != null && km <= NEAR_KM) { departure = { t: k.t, dev: k.d, drv: k.r }; break; }
+      if (km != null && km <= NEAR_KM && !busyElsewhere(tripsByDevice, D, k.r, from, to, fz).length) { departure = { t: k.t, dev: k.d, drv: k.r }; break; }
     }
-    const other = (arrival && arrival.stays && arrival.drv) || (departure && departure.drv) || (arrival && arrival.drv) || (o.habit && o.habit.drv) || null;
+    const other = (arrival && arrival.drv) || (departure && departure.drv) || (habitOk && o.habit.drv) || null;
     // 5) forma de manejar: velocidad media en D antes del tramo y dentro
     const spd = list => { const km = list.reduce((a, t) => a + (t.km || 0), 0), dh = list.reduce((a, t) => a + (t.dh || 0), 0); return dh > 0.5 ? km / dh : null; };
     const inJ = dTrips.filter(t => t.s >= j.s - MIN && t.s <= j.e && (t.km || 0) > 1);
@@ -867,24 +967,30 @@
     const style = vIn && vOut && (vIn / vOut >= 1.25 || vIn / vOut <= 0.8) ? { vIn, vOut } : null;
     // confianza
     let score = 0;
-    if (arrival) { score += arrival.stays ? 2 : 1; proofs.push({ kind: "llegada", strong: arrival.stays, t: arrival.t, ...arrival }); }
+    if (arrival) { score += 2; proofs.push({ kind: "llegada", strong: true, t: arrival.t, ...arrival }); }
     if (away) { score += 2; proofs.push({ kind: "lejos", strong: true, ...away }); }
     if (departure) { if (!other || departure.drv === other) score += 1; proofs.push({ kind: "salida", strong: false, ...departure }); }
     if (back) { score += 1; proofs.push({ kind: "vuelve", strong: false, ...back }); }
+    if (other && recentOwn.has(other)) score += 1;
     if (style) proofs.push({ kind: "estilo", strong: false, ...style });
     const conf = score >= 4 ? "alta" : score >= 2 ? "media" : "baja";
-    if (!proofs.length && o.habit) proofs.push({ kind: "habito", strong: false, drv: o.habit.drv });
+    if (!proofs.length && habitOk) proofs.push({ kind: "habito", strong: false, drv: o.habit.drv });
     const tramo = dTrips.filter(t => t.r === j.drv && t.s >= from - MIN && t.s < to);
-    return { D, from, to, other, conf, score, proofs, arrival, away, back, departure, style,
+    const candList = (arrival ? [{ drv: arrival.drv, why: "llego", t: arrival.t, dev: arrival.dev }] : [])
+      .concat(cand.filter(a => a !== arrival && !excluded.has(a.drv)).map(a => ({ drv: a.drv, why: "paso", t: a.t, dev: a.dev })))
+      .concat(departure ? [{ drv: departure.drv, why: "salio", t: departure.t, dev: departure.dev }] : []);
+    return { D, from, to, other, conf, score, proofs, arrival, away, back, departure, style, stops, excluded: [...excluded.values()],
       n: tramo.length, km: tramo.reduce((a, t) => a + (t.km || 0), 0), dh: tramo.reduce((a, t) => a + (t.dh || 0), 0),
       snaps: dTrips.filter(t => t.s >= j.s - MIN && t.s <= j.e).map(t => t.s).concat([j.e]),
-      candidates: cands(arrivals.map(a => ({ drv: a.drv, why: a.stays ? "llego" : "paso", t: a.t, dev: a.dev })).concat(departure ? [{ drv: departure.drv, why: "salio", t: departure.t, dev: departure.dev }] : []), o) };
+      candidates: cands(candList, o, recentOwn, excluded) };
   }
-  function cands(list, o) {
+  function cands(list, o, recentOwn, excluded) {
     const out = new Map();
     for (const c of list) if (c.drv && !out.has(c.drv)) out.set(c.drv, c);
+    for (const [drv, n] of recentOwn || []) if (!out.has(drv)) out.set(drv, { drv, why: "mismo", n });
     for (const h of (o && o.others) || []) if (h.drv && !out.has(h.drv)) out.set(h.drv, { drv: h.drv, why: "habito", h });
+    for (const x of (excluded && excluded.values()) || []) if (!out.has(x.drv)) out.set(x.drv, { drv: x.drv, why: "ocupado", busy: x.busy });
     return [...out.values()];
   }
-  Object.assign(GI, { fatigueRules, FATIGUE_RULES_DEFAULT, identInfer, distKm, commGap, alertsDue, alertConfig, ALERT_DEFAULT, rosterOf, projectIndex, FI_DEFAULT, FI_BANDS, fiExposure, poissonFit, calibrateIndex, FATIGUE_SIGNALS: SIGNALS, FATIGUE_CAM_CATS: CAM_CATS, buildShifts, isMicro, shiftProgress, liveTrips, fatigueLimits, fiLevel, openShiftIndex, nextShiftRisk, _fat: { overlapHours, nightFrac, circ, fiWork, fiRest, simulateDriver, habitual } });
+  Object.assign(GI, { fatigueRules, FATIGUE_RULES_DEFAULT, identInfer, identCheck, identStops: stopsOf, busyElsewhere, distKm, commGap, alertsDue, alertConfig, ALERT_DEFAULT, rosterOf, projectIndex, FI_DEFAULT, FI_BANDS, fiExposure, poissonFit, calibrateIndex, FATIGUE_SIGNALS: SIGNALS, FATIGUE_CAM_CATS: CAM_CATS, buildShifts, isMicro, shiftProgress, liveTrips, fatigueLimits, fiLevel, openShiftIndex, nextShiftRisk, _fat: { overlapHours, nightFrac, circ, fiWork, fiRest, simulateDriver, habitual } });
 })(window.GI);

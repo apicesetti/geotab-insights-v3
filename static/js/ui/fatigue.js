@@ -420,10 +420,10 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
   }
   const CONF = { alta: ["Relevo casi seguro", "alta"], media: ["Relevo probable", "media"], baja: ["Sin pruebas claras", "baja"] };
   const confTag = c => html`<span className=${"ft-id-conf " + c}>${c === "alta" ? "Alta" : c === "media" ? "Media" : "Baja"}</span>`;
-  function inferFor(view, j, shifts, keys, trips) {
+  function inferFor(view, j, shifts, keys, trips, fz) {
     const hs = habitSuggest(j, shifts, keys);
     let inf = null;
-    try { inf = GI.identInfer ? GI.identInfer(j, trips || view.model.tripsByDevice, keys, { habit: hs.habit, others: hs.others }) : null; } catch (e) { console.warn("[Geotab Insights] identInfer", e); }
+    try { inf = GI.identInfer ? GI.identInfer(j, trips || view.model.tripsByDevice, keys, { habit: hs.habit, others: hs.others, fz: fz || GI.fatigueLimits(view.model.settings) }) : null; } catch (e) { console.warn("[Geotab Insights] identInfer", e); }
     return { hs, inf };
   }
 
@@ -437,14 +437,17 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
       return () => { off = true; };
     }, [j.key]);
     const trips = allTrips || view.model.tripsByDevice;
-    const { hs, inf } = useMemo(() => (keys ? inferFor(view, j, shifts, keys, trips) : { hs: habitSuggest(j, shifts, []), inf: null }), [keys, j.key, shifts]);
+    const fzl = useMemo(() => GI.fatigueLimits(view.model.settings), [view]);
+    const { hs, inf } = useMemo(() => (keys ? inferFor(view, j, shifts, keys, trips, fzl) : { hs: habitSuggest(j, shifts, []), inf: null }), [keys, j.key, shifts]);
     const D = (inf && inf.D) || j.devices[0];
-    const A = drvName(view, j.drv);
+    const A = drvName(view, j.drv), first = n => String(n).split(/[ ,_]/).filter(Boolean)[0] || n;
     const [mode, setMode] = useState("view");
     const [from, setFrom] = useState(rec && rec.outcome === "relevo" && rec.from ? rec.from : null);
     const [to, setTo] = useState(rec && rec.outcome === "relevo" && rec.at ? rec.at : null);
     const [other, setOther] = useState(rec && rec.outcome === "relevo" ? rec.other || "" : null);
     const [touched, setTouched] = useState(!!(rec && rec.outcome === "relevo"));
+    const [src, setSrc] = useState((rec && rec.src) || "revision");
+    const [note, setNote] = useState((rec && rec.note) || "");
     const done = !!(rec && rec.outcome === "relevo" && rec.from);
     useEffect(() => {
       if (done) { setFrom(rec.from); setTo(rec.at); setOther(rec.other || ""); setTouched(true); return; }
@@ -453,12 +456,10 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
       if (inf.to != null) setTo(inf.to);
       setOther(inf.other || "");
     }, [inf, rec]);
-    // una jornada ya partida por un relevo guardado conserva la clave: se muestra la jornada original
     const js = done ? rec.s : j.s, je = done ? rec.e : j.e;
     const [busy, setBusy] = useState(false), [msg, setMsg] = useState(null);
-    // Cancelar: vuelve a lo guardado o a lo que propone el add-in
     function reset() {
-      if (rec && rec.outcome === "relevo" && rec.from) { setFrom(rec.from); setTo(rec.at); setOther(rec.other || ""); setTouched(true); return; }
+      if (done) { setFrom(rec.from); setTo(rec.at); setOther(rec.other || ""); setSrc(rec.src || "revision"); setNote(rec.note || ""); setTouched(true); return; }
       setTouched(false); setFrom(inf ? inf.from : null); setTo(inf ? inf.to : null); setOther(inf ? inf.other || "" : null);
     }
     async function save(outcome) {
@@ -466,7 +467,7 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
       try {
         const relevo = outcome === "relevo";
         const r = { id: rec && rec.id, key: j.key, drv: j.drv, d: D, s: js, e: je, outcome, other: relevo ? other || null : null, from: relevo ? from : null, at: relevo ? to : null,
-          conf: inf ? inf.conf : null, auto: relevo && inf && !touched ? true : false, by: userName || "" };
+          conf: inf ? inf.conf : null, auto: relevo && inf && !touched ? true : false, by: userName || "", src, note: note.trim() };
         onSaved(await GI.saveIdent(api, r));
         setMsg(relevo ? "Guardado: la jornada se partió en el relevo." : "Guardado.");
         setMode("view");
@@ -475,124 +476,135 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     }
     const B = other ? drvName(view, other) : "otro conductor (sin identificar)";
     const conf = inf ? inf.conf : "baja";
-    // ---- línea de tiempo por vehículo ----
-    const t0 = js - 2 * H, t1 = je + 2 * H, span = t1 - t0;
+    const valid = from != null && to != null && to > from;
+    const tm = t => (GI.dayKey(t) !== GI.dayKey(js) ? dshort(t) + " " : "") + hm(t);
+    const dn = d => devName(view, d);
+    // ---- pruebas para la elección actual: a favor y en contra del conductor elegido ----
+    const chk = useMemo(() => (valid && other && GI.identCheck ? GI.identCheck(j, trips, keys || [], D, other, from, to, { fz: fzl, habits: hs.habits }) : { pro: [], con: [] }), [valid, other, from, to, keys, D]);
+    const aProofs = inf && valid ? inf.proofs.filter(p => (p.kind === "lejos" || p.kind === "vuelve") && p.t >= from - 2 * H && p.t <= to + 8 * H) : [];
+    const mDist = km => (km == null ? "" : km < 1 ? " (a " + Math.round(km * 1000) + " m)" : " (a " + GI.fmtNum(km, 1) + " km)");
+    const card = p => {
+      const nm = r => drvName(view, r);
+      if (p.kind === "ocupado") return { tag: "En contra", con: true, title: nm(p.drv) + " manejaba otro vehículo", text: tm(p.s) + " → " + tm(p.e) + ": pasó su llave y manejó el " + dn(p.dev) + ". No pudo estar en el " + dn(D) + " en ese rato." };
+      if (p.kind === "cerca") return { tag: "A favor", title: nm(p.drv) + " estuvo junto al vehículo", text: tm(p.t) + ": terminó un viaje en el " + dn(p.dev) + " con su llave, junto al " + dn(D) + " estacionado" + mDist(p.km) + "." + (p.dep ? " El " + dn(D) + " arrancó a las " + hm(p.dep) + "." : "") };
+      if (p.kind === "mismo") return { tag: "A favor", title: "Ya manejó el " + dn(D), text: "Lo manejó con su llave " + (p.days > 1 ? "en " + p.days + " días distintos" : "ese día") + " (" + p.n + " viaje" + (p.n === 1 ? "" : "s") + ", el último a las " + tm(p.last.s) + ")." };
+      if (p.kind === "habito") return { tag: "A favor", title: "Es su horario habitual", text: "En el " + dn(D) + " suele empezar a las " + minTxt(p.startMin) + " (" + p.n + " jornadas)." };
+      if (p.kind === "salida") return { tag: "A favor", title: nm(p.drv) + " se fue del vehículo", text: tm(p.t) + ": pasó su llave en el " + dn(p.dev) + ", junto al " + dn(D) + "." };
+      if (p.kind === "lejos") return { tag: "Sobre " + first(A), title: A + " estaba en otro vehículo", text: tm(p.t) + ": pasó su llave en el " + dn(p.dev) + (p.moving ? " mientras el " + dn(D) + " andaba." : mDist(p.km).replace(" (a", ", a").replace(")", "") + " del " + dn(D) + ".") };
+      if (p.kind === "vuelve") return { tag: "Sobre " + first(A), title: A + " volvió al vehículo", text: p.how === "llave" ? tm(p.t) + ": se volvió a pasar su llave en el " + dn(D) + "." : tm(p.t) + ": llegó al " + dn(D) + " en el " + dn(p.dev) + "." };
+      return null;
+    };
+    const cards = done && !touched ? [] : [...chk.con, ...chk.pro, ...aProofs].map(card).filter(Boolean);
+    // ---- línea de tiempo: el vehículo arriba, después una fila por persona ----
+    const t0 = js - 2 * H, t1 = Math.max(je, to || 0) + 2 * H, span = t1 - t0;
     const pct = t => (((Math.max(t0, Math.min(t1, t)) - t0) / span) * 100);
-    const rowsDev = [D, ...j.devices.filter(d => d !== D)];
-    if (inf) for (const p of inf.proofs) if (p.dev && !rowsDev.includes(p.dev)) rowsDev.push(p.dev);
-    const dTripsAll = (trips.get(D) || []);
-    const segsOf = dev => {
-      const L = (trips.get(dev) || []).filter(t => t.e > t0 && t.s < t1);
-      const blocks = [];
-      for (const t of L) {
-        const inTramo = dev === D && t.r === j.drv && from != null && to != null && t.s >= from - MIN && t.s < to;
-        const who = inTramo ? other || null : t.r || null;
-        const cls = inTramo ? "inf" : t.r === j.drv ? "same" : t.r && t.r === other ? "oth" : t.r ? "x" : "none";
-        const b = blocks[blocks.length - 1];
-        if (b && b.cls === cls && b.who === who && t.s - b.e < 3 * H) { b.e = t.e; b.n++; continue; }
-        blocks.push({ cls, who, s: t.s, e: t.e, n: 1 });
+    const inTramo = t => valid && t.d === D && t.r === j.drv && t.s >= from - MIN && t.s < to;
+    const blocks = (list, keyOf) => {
+      const out = [];
+      for (const t of list) {
+        const k = keyOf(t);
+        const b = out[out.length - 1];
+        if (b && b.k === k && t.s - b.e < 2 * H) { b.e = Math.max(b.e, t.e); b.n++; b.km += t.km || 0; continue; }
+        out.push({ k, s: t.s, e: t.e, n: 1, km: t.km || 0, t });
       }
-      return blocks;
+      return out;
     };
-    const segLabel = b => {
-      const w = pct(b.e) - pct(b.s);
-      const name = b.cls === "none" ? "sin conductor" : b.who ? drvName(view, b.who).split(/[ ,_]/)[0] : "otro";
-      const txt = name + (b.cls === "inf" ? " · deducido" : b.cls === "same" || b.cls === "oth" ? "" : "") + " · " + hm(b.s) + " → " + hm(b.e);
-      return w > txt.length * 0.62 ? txt : w > name.length * 0.75 ? name : "";
+    const dTrips = (trips.get(D) || []).filter(t => t.e > t0 && t.s < t1);
+    const vehBlocks = blocks(dTrips, t => (inTramo(t) ? "inf" : t.r === j.drv ? "a" : t.r && t.r === other ? "b" : t.r ? "x:" + t.r : "none"));
+    const persons = [j.drv];
+    if (other) persons.push(other);
+    // con el relevo ya confirmado solo se ven los dos conductores; al revisar, también los otros candidatos
+    if (!done || mode === "adjust") for (const c of (inf && inf.candidates) || []) if (persons.length < 4 && !persons.includes(c.drv) && (c.why !== "habito")) persons.push(c.drv);
+    const personTrips = r => { const out = []; for (const [d, L] of trips) for (const t of L) if (t.r === r && t.e > t0 && t.s < t1 && !GI.isMicro(t, fzl)) out.push(t); return out.sort((a, b) => a.s - b.s); };
+    // en la fila del chofer de la jornada, el tramo del relevo queda marcado como "pasa a otro"
+    const clashT = t => valid && t.d !== D && Math.min(t.e, to) - Math.max(t.s, from) >= 5 * MIN;
+    const personRow = r => {
+      const L = personTrips(r);
+      const kOf = t => t.d + (r === j.drv && inTramo(t) ? "|moved" : r !== j.drv && clashT(t) ? "|clash" : "");
+      const bl = blocks(L, kOf).map(b => { const [d, f] = b.k.split("|"); return { ...b, k: d, cls: f === "moved" ? "moved" : r === j.drv ? "a" : r === other ? "b" : "x", clash: f === "clash" }; });
+      if (r === other && valid) bl.push({ k: D, s: from, e: to, cls: "inf", n: 0 });
+      return bl.sort((a, b) => a.s - b.s);
     };
-    const tm = t => (GI.dayKey(t) !== GI.dayKey(j.s) ? dshort(t) + " " : "") + hm(t);
+    const roleOf = r => r === j.drv ? "asignado por la llave" : r === other ? (done ? "confirmado" : touched ? "elegido" : "propuesto")
+      : valid && personTrips(r).some(clashT) ? "no pudo ser" : "candidato";
     const ticks = [];
     for (let t = new Date(t0).setMinutes(0, 0, 0) + H; t < t1; t += H) if (new Date(t).getHours() % 4 === 0) ticks.push(t);
-    // arrastre de los bordes del tramo (se pegan al inicio de un viaje del vehículo)
-    const trackRef = useRef(null);
-    const snaps = inf && !done ? inf.snaps : dTripsAll.filter(t => t.s >= js - MIN && t.s <= je).map(t => t.s).concat([je]);
-    const onDrag = which => e => {
-      if (!trackRef.current || !(e.buttons & 1)) return;
-      const r = trackRef.current.getBoundingClientRect();
-      const t = t0 + ((e.clientX - r.left) / r.width) * span;
-      let best = null;
-      for (const x of snaps) if (best == null || Math.abs(x - t) < Math.abs(best - t)) best = x;
-      if (best == null) return;
-      setTouched(true);
-      if (which === "from" && (to == null || best < to)) setFrom(best);
-      if (which === "to" && (from == null || best > from)) setTo(best);
-    };
-    const grab = e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
-    const tramo = from != null && to != null ? dTripsAll.filter(t => t.r === j.drv && t.s >= from - MIN && t.s < to) : [];
-    const shownProofs = done ? [] : inf ? inf.proofs : [];
+    const segTxt = (b, label) => { const w = pct(b.e) - pct(b.s); const full = label + " · " + hm(b.s) + "–" + hm(b.e); return w > full.length * 0.6 ? full : w > label.length * 0.7 ? label : ""; };
+    const vehLabel = b => b.k === "a" ? first(A) : b.k === "inf" ? (other ? first(drvName(view, other)) : "¿quién?") + " · sin llave" : b.k === "b" ? first(B) : b.k === "none" ? "sin conductor" : first(drvName(view, b.k.slice(2)));
+    const vehCls = b => b.k === "a" ? "a" : b.k === "inf" ? "inf" : b.k === "b" ? "b" : b.k === "none" ? "none" : "x";
+    // ---- cortes posibles: arranques y finales de viaje del vehículo ----
+    const stops = (inf && inf.stops) || (GI.identStops ? GI.identStops(trips.get(D) || [], js, je) : []);
+    const dIn = (trips.get(D) || []).filter(t => t.s >= js - MIN && t.s <= je + MIN);
+    const stopBefore = t => stops.find(s => Math.abs(s.b - t.s) < MIN);
+    const stopAfter = t => stops.find(s => Math.abs(s.a - t.e) < MIN);
+    const gapTxt = s => (s.h < 1 ? Math.max(1, Math.round(s.h * 60)) + " min" : dur(s.h));
+    const fromOpts = dIn.map(t => { const s = stopBefore(t); return [t.s, tm(t.s) + (s ? " · después de una parada de " + gapTxt(s) : " · arranque") + (t.km >= 1 ? " · " + n0(t.km) + " km" : "")]; });
+    const toOpts = dIn.map(t => { const s = stopAfter(t); return [t.e, tm(t.e) + " · fin de viaje" + (s ? ", parado " + gapTxt(s) : "")]; });
+    const near = (opts, v) => { if (v == null || !opts.length) return ""; let b = opts[0][0]; for (const [x] of opts) if (Math.abs(x - v) < Math.abs(b - v)) b = x; return String(b); };
+    const tramo = valid ? dIn.filter(t => t.r === j.drv && t.s >= from - MIN && t.s < to) : [];
     const tramoKm = tramo.reduce((a, t) => a + (t.km || 0), 0);
-    const proofCards = shownProofs.length ? shownProofs.slice().sort((a, b) => (a.t || Infinity) - (b.t || Infinity)).map(p => {
-      const dn = d => devName(view, d), nm = r => drvName(view, r);
-      const m = p.km != null ? (p.km < 1 ? Math.round(p.km * 1000) + " m" : GI.fmtNum(p.km, 1) + " km") : null;
-      if (p.kind === "llegada") return { tag: p.stays ? "Prueba fuerte" : "Pista", strong: p.stays, title: nm(p.drv) + " llegó al vehículo",
-        text: tm(p.t) + ": " + dn(p.dev) + " con su llave se detuvo junto al " + dn(D) + (m ? " (a " + m + ")" : "") + ". El " + dn(D) + " arrancó a las " + hm(p.dep) + "." + (p.leftWith ? " " + dn(p.dev) + " se fue después con " + nm(p.leftWith) + "." : !p.stays ? " Después se fue en " + dn(p.dev) + ": puede haber sido solo una visita." : "") };
-      if (p.kind === "lejos") return { tag: "Prueba fuerte", strong: true, title: A + " estaba en otro vehículo",
-        text: tm(p.t) + ": pasó su llave en " + dn(p.dev) + (p.moving ? " mientras el " + dn(D) + " andaba." : ", a " + m + " del " + dn(D) + ".") };
-      if (p.kind === "vuelve") return { tag: "Confirma", title: A + " volvió al vehículo",
-        text: p.how === "llave" ? tm(p.t) + ": se volvió a pasar su llave en el " + dn(D) + "." : tm(p.t) + ": llegó al " + dn(D) + " en " + dn(p.dev) + "." };
-      if (p.kind === "salida") return { tag: "Confirma", title: nm(p.drv) + " se fue del vehículo",
-        text: tm(p.t) + ": pasó su llave en " + dn(p.dev) + ", junto al " + dn(D) + "." };
-      if (p.kind === "estilo") return { tag: "Confirma", title: "Cambió la forma de manejar",
-        text: "Velocidad media manejando: " + Math.round(p.vOut) + " km/h el resto de la jornada, " + Math.round(p.vIn) + " km/h en el tramo." };
-      return { tag: "Pista", title: "Horario habitual", text: "En el " + dn(D) + ", " + nm(p.drv) + " suele trabajar en este horario. No hay otras pruebas: puede ser un relevo o un doble turno real." };
-    }) : [];
-    // marcas de las pruebas; las que caen muy cerca se juntan en una sola etiqueta
-    const marks = [];
-    for (const p of shownProofs.filter(p => p.t && p.kind !== "estilo").sort((a, b) => a.t - b.t)) {
-      const m = marks[marks.length - 1];
-      if (m && pct(p.t) - pct(m.t) < 5) { if (!m.lab.includes(hm(p.t))) m.lab += " · " + hm(p.t); } else marks.push({ t: p.t, lab: hm(p.t) });
-    }
+    // ---- candidatos para elegir ----
     const cands = inf ? inf.candidates : (hs.others || []).map(h => ({ drv: h.drv, why: "habito", h }));
-    const whyTxt = c => c.why === "llego" ? "Llegó al vehículo a las " + hm(c.t) + " y se quedó." : c.why === "paso" ? "Pasó por el vehículo a las " + hm(c.t) + ", pero se fue enseguida."
-      : c.why === "salio" ? "Se fue del vehículo a las " + hm(c.t) + "." : c.h ? "Suele empezar a las " + minTxt(c.h.startMin) + " en este vehículo (" + c.h.n + " jornadas)." : "";
+    const candInfo = c => {
+      if (!valid || !GI.identCheck) return { pro: [], con: [] };
+      return GI.identCheck(j, trips, keys || [], D, c.drv, from, to, { fz: fzl, habits: hs.habits });
+    };
+    const candTxt = c => {
+      const k = candInfo(c), bits = [];
+      for (const p of k.con) bits.push(["con", "manejaba el " + dn(p.dev) + " " + hm(p.s) + "–" + hm(p.e)]);
+      for (const p of k.pro) bits.push(["pro", p.kind === "cerca" ? "estuvo junto al vehículo a las " + hm(p.t) : p.kind === "mismo" ? "ya manejó el " + dn(D) + " con su llave" : p.kind === "habito" ? "es su horario habitual" : "se fue del vehículo a las " + hm(p.t)]);
+      return bits;
+    };
     const allDrivers = useMemo(() => [...(view.model.driverName || new Map()).entries()].filter(([id]) => id !== j.drv).sort((a, b) => String(a[1]).localeCompare(String(b[1]))), [view]);
-    const valid = from != null && to != null && to > from;
+    const SRC = { revision: "Revisión propia", cliente: "Informado por el cliente", conductor: "Consultado al conductor", otro: "Otro" };
+    const lastTxt = valid ? tm(to) : "";
     return html`<div className="ft-ident">
-      <div className="ft-id-head"><h3>¿Quién manejó esta jornada?</h3>${done ? html`<span className="ft-id-badge alta">Relevo confirmado</span>` : keys == null ? html`<span className="small muted">Buscando pruebas…</span>` : html`<span className=${"ft-id-badge " + conf}>${CONF[conf][0]}</span>`}</div>
-      ${rec ? html`<div className="ft-id-done">Revisado${rec.by ? " por " + rec.by : ""}${rec.updated_at ? " el " + new Date(rec.updated_at).toLocaleDateString("es-AR") : ""}: <b>${identWord(view, rec)}</b></div>` : null}
-      <p className="ft-id-verdict">El sistema le asignó a ${A} <b>${dur((je - js) / H)}</b> de jornada en el ${devName(view, D)}, sin un corte que la cierre.
-        ${done && valid ? html` Confirmado: <b>desde el ${when(from)} hasta el ${when(to)} manejó ${B}</b>.`
-          : valid && conf !== "baja" ? html` Lo más probable es que <b>desde el ${when(from)} hasta el ${when(to)} manejó ${B}</b>, sin pasar su llave.`
-          : valid ? html` Puede ser un relevo sin identificar o un doble turno real. Si fue relevo, por su horario habitual sería ${B} de ${tm(from)} a ${tm(to)}.`
+      <div className="ft-id-head"><h3>¿Quién manejó esta jornada?</h3>${done ? html`<span className="ft-id-badge alta">Relevo confirmado${rec.src && rec.src !== "revision" ? " · " + (SRC[rec.src] || rec.src).toLowerCase() : ""}</span>` : keys == null ? html`<span className="small muted">Buscando pruebas…</span>` : touched ? html`<span className="ft-id-badge media">Ajustado, sin guardar</span>` : html`<span className=${"ft-id-badge " + conf}>${CONF[conf][0]}</span>`}</div>
+      ${rec ? html`<div className="ft-id-done">Revisado${rec.by ? " por " + rec.by : ""}${rec.updated_at ? " el " + new Date(rec.updated_at).toLocaleDateString("es-AR") : ""}: <b>${identWord(view, rec)}</b>${rec.src ? " · " + (SRC[rec.src] || rec.src) : ""}${rec.note ? html` · <i>${rec.note}</i>` : ""}</div>` : null}
+      <p className="ft-id-verdict">El sistema le asignó a ${A} <b>${dur((je - js) / H)}</b> de jornada en el ${dn(D)}, sin un corte que la cierre.
+        ${done && valid ? html` Confirmado: <b>desde el ${when(from)} hasta el ${lastTxt} manejó ${B}</b>.`
+          : valid && touched ? html` Con tu ajuste: <b>desde el ${when(from)} hasta el ${lastTxt} manejó ${B}</b>.`
+          : valid && conf !== "baja" ? html` Lo más probable es que <b>desde el ${when(from)} hasta el ${lastTxt} manejó ${B}</b>, sin pasar su llave.`
+          : valid ? html` Puede ser un relevo sin identificar o un doble turno real. Si fue relevo, por su horario habitual sería ${B} de ${tm(from)} a ${lastTxt}.`
           : keys == null ? "" : " No se encontraron pruebas de un relevo: puede ser un doble turno real."}</p>
-      ${proofCards.length ? html`<div className="ft-id-proofs">${proofCards.map((c, i) => html`<div key=${i} className="ft-id-proof">
-        <span className=${"ft-id-tag" + (c.strong ? " strong" : "")}>${c.tag}</span><b>${c.title}</b><span>${c.text}</span></div>`)}</div>` : null}
+      ${cards.length ? html`<div className="ft-id-proofs">${cards.map((c, i) => html`<div key=${i} className=${"ft-id-proof" + (c.con ? " con" : "")}>
+        <span className=${"ft-id-tag" + (c.con ? " con" : "")}>${c.tag}</span><b>${c.title}</b><span>${c.text}</span></div>`)}</div>` : null}
       <div className="ft-id-tl">
-        ${rowsDev.slice(0, 5).map(dev => html`<div key=${dev} className="ft-id-row"><span className="ft-id-lab">${devName(view, dev)}</span>
-          <div className="ft-id-track" ref=${dev === D ? trackRef : null}>
-            ${segsOf(dev).map((b, i) => html`<span key=${i} className=${"ft-id-seg " + b.cls} style=${{ left: pct(b.s) + "%", width: Math.max(0.3, pct(b.e) - pct(b.s)) + "%" }}
-              title=${(b.cls === "none" ? "Sin conductor identificado" : (b.who ? drvName(view, b.who) : "Otro conductor") + (b.cls === "inf" ? " (deducido: sin su llave)" : "")) + " · " + tm(b.s) + " → " + tm(b.e) + " · " + b.n + " viaje" + (b.n === 1 ? "" : "s")}>${segLabel(b)}</span>`)}
-            ${dev === D && mode === "adjust" && valid ? html`
-              <button type="button" className="ft-id-handle" style=${{ left: pct(from) + "%" }} aria-label="Mover el inicio del tramo" onPointerDown=${grab} onPointerMove=${onDrag("from")}></button>
-              <button type="button" className="ft-id-handle" style=${{ left: pct(to) + "%" }} aria-label="Mover el fin del tramo" onPointerDown=${grab} onPointerMove=${onDrag("to")}></button>` : null}
-          </div></div>`)}
-        ${marks.length ? html`<div className="ft-id-row"><span></span><div className="ft-id-marks">${marks.map((p, i) => html`<span key=${i} className="ft-id-mark" style=${{ left: pct(p.t) + "%" }}><i></i>${p.lab}</span>`)}</div></div>` : null}
+        <div className="ft-id-row veh"><span className="ft-id-lab" title=${"Vehículo " + dn(D)}><b>${dn(D)}</b><small>vehículo</small></span>
+          <div className="ft-id-track">${vehBlocks.map((b, i) => html`<span key=${i} className=${"ft-id-seg " + vehCls(b)} style=${{ left: pct(b.s) + "%", width: Math.max(0.3, pct(b.e) - pct(b.s)) + "%" }}
+            title=${vehLabel(b) + " · " + tm(b.s) + " → " + tm(b.e) + " · " + b.n + " viaje" + (b.n === 1 ? "" : "s") + ", " + n0(b.km) + " km"}>${segTxt(b, vehLabel(b))}</span>`)}</div></div>
+        ${persons.map(r => { const rows = personRow(r), role = roleOf(r); return html`<div key=${r} className="ft-id-row"><span className="ft-id-lab" title=${drvName(view, r)}>${drvName(view, r)}<small className=${role === "no pudo ser" ? "neg" : ""}>${role}</small></span>
+          <div className="ft-id-track">${rows.map((b, i) => html`<span key=${i} className=${"ft-id-seg " + b.cls + (b.clash ? " clash" : "")} style=${{ left: pct(b.s) + "%", width: Math.max(0.3, pct(b.e) - pct(b.s)) + "%" }}
+            title=${(b.cls === "inf" ? "Tramo sin llave en el " : b.cls === "moved" ? "A su nombre por la llave, pasa a " + B + " si se confirma: " : "Con su llave en el ") + dn(b.k) + " · " + tm(b.s) + " → " + tm(b.e) + (b.clash ? " · se superpone con el tramo: no pudo manejar el " + dn(D) : "")}>${segTxt(b, dn(b.k))}</span>`)}</div></div>`; })}
         <div className="ft-id-row"><span></span><div className="ft-ident-axis">${ticks.map(t => html`<span key=${t} style=${{ left: pct(t) + "%" }}>${new Date(t).getHours() === 0 ? dshort(t) : String(new Date(t).getHours()).padStart(2, "0") + " h"}</span>`)}</div></div>
-        <div className="ft-id-legend small"><span><i className="same"></i>${A.split(/[ ,_]/)[0]} (con llave)</span><span><i className="inf"></i>${other ? drvName(view, other).split(/[ ,_]/)[0] : "Otro"} (deducido)</span><span><i className="oth"></i>${other ? drvName(view, other).split(/[ ,_]/)[0] : "Otro"} (con llave)</span><span><i className="x"></i>otros conductores</span><span><i className="none"></i>sin conductor</span></div>
+        <div className="ft-id-legend small"><span><i className="a"></i>${first(A)} con llave</span><span><i className="b"></i>${other ? first(B) : "Relevo"} con llave</span><span><i className="inf"></i>tramo sin llave (a asignar)</span><span><i className="x"></i>otros conductores</span><span><i className="none"></i>sin conductor</span><span><i className="moved"></i>${first(A)}: pasa al relevo</span><span><i className="clash"></i>choque: estaba en otro vehículo</span></div>
       </div>
       ${mode === "adjust" ? html`<div className="ft-id-adjust">
-        <p className="small muted">Arrastrá los bordes del tramo en la fila del ${devName(view, D)}: se pegan al inicio de un viaje. O escribí la hora.</p>
         <div className="ft-ident-fields">
-          <label>Desde<input type="datetime-local" value=${from != null ? isoLocal(from) : ""} min=${isoLocal(js)} max=${isoLocal(je)} onInput=${e => { setTouched(true); setFrom(e.target.value ? new Date(e.target.value).getTime() : null); }} /></label>
-          <label>Hasta<input type="datetime-local" value=${to != null ? isoLocal(to) : ""} min=${isoLocal(js)} max=${isoLocal(je)} onInput=${e => { setTouched(true); setTo(e.target.value ? new Date(e.target.value).getTime() : null); }} /></label>
+          <label>Empieza el relevo<select value=${near(fromOpts, from)} onChange=${e => { setTouched(true); setFrom(Number(e.target.value)); }}>${fromOpts.map(([v, l]) => html`<option key=${v} value=${String(v)}>${l}</option>`)}</select></label>
+          <label>Termina<select value=${near(toOpts, to)} onChange=${e => { setTouched(true); setTo(Number(e.target.value)); }}>${toOpts.filter(([v]) => from == null || v > from).map(([v, l]) => html`<option key=${v} value=${String(v)}>${l}</option>`)}</select></label>
         </div>
         <b>¿Quién manejó?</b>
         <div className="ft-id-cands">
-          ${cands.map(c => html`<label key=${c.drv} className=${"ft-id-cand" + (other === c.drv ? " on" : "")}><input type="radio" name=${"who" + j.key} checked=${other === c.drv} onChange=${() => { setTouched(true); setOther(c.drv); }} />
-            <span><b>${drvName(view, c.drv)}</b>${inf && inf.other === c.drv ? " · sugerido" : ""}<br /><span className="muted">${whyTxt(c)}</span></span></label>`)}
+          ${cands.map(c => { const bits = candTxt(c); return html`<label key=${c.drv} className=${"ft-id-cand" + (other === c.drv ? " on" : "") + (bits.some(b => b[0] === "con") ? " neg" : "")}><input type="radio" name=${"who" + j.key} checked=${other === c.drv} onChange=${() => { setTouched(true); setOther(c.drv); }} />
+            <span><b>${drvName(view, c.drv)}</b>${inf && inf.other === c.drv ? " · sugerido" : ""}${bits.length ? bits.map((b, i) => html`<span key=${i} className=${"ft-id-bit " + b[0]}>${b[0] === "con" ? "✗ " : "✓ "}${b[1]}</span>`) : html`<span className="ft-id-bit">sin pruebas para este tramo</span>`}</span></label>`; })}
           <label className=${"ft-id-cand" + (other != null && !cands.some(c => c.drv === other) ? " on" : "")}><input type="radio" name=${"who" + j.key} checked=${other != null && !cands.some(c => c.drv === other)} onChange=${() => { setTouched(true); setOther(""); }} />
-            <span><b>Otro conductor</b><br /><select value=${other && !cands.some(c => c.drv === other) ? other : ""} onChange=${e => { setTouched(true); setOther(e.target.value); }}>
+            <span><b>Otro conductor</b><select value=${other && !cands.some(c => c.drv === other) ? other : ""} onChange=${e => { setTouched(true); setOther(e.target.value); }}>
               <option value="">Sin identificar</option>${allDrivers.map(([id, n]) => html`<option key=${id} value=${id}>${n}</option>`)}</select></span></label>
+        </div>
+        <div className="ft-ident-fields">
+          <label>De dónde sale el dato<select value=${src} onChange=${e => setSrc(e.target.value)}>${Object.entries(SRC).map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}</select></label>
+          <label style=${{ flex: "1 1 260px" }}>Nota (opcional)<input type="text" value=${note} placeholder="Ej.: correo del cliente del 30/12" onInput=${e => setNote(e.target.value)} /></label>
         </div>
       </div>` : null}
       <div className="ft-id-actions">
-        ${valid && !(done && mode !== "adjust") ? html`<button className="btn primary" disabled=${busy} onClick=${() => save("relevo")}>${mode === "adjust" ? "Guardar" : "Confirmar: " + tm(from) + " → " + tm(to) + " manejó " + (other ? drvName(view, other) : "otro conductor")}</button>` : null}
-        <button className="btn" onClick=${() => { if (mode === "adjust") { setMode("view"); reset(); } else { setMode("adjust"); if (!valid) { setFrom(js + (je - js) / 2); setTo(je); setOther(""); } } }}>${mode === "adjust" ? "Cancelar" : valid ? "Ajustar tramo" : "Marcar un relevo a mano"}</button>
-        <button className="btn" disabled=${busy} onClick=${() => save("doble")}>No es relevo: hizo doble turno</button>
-        <button className="btn" disabled=${busy} onClick=${() => save("nose")}>No sé</button>
+        ${valid && !(done && mode !== "adjust") ? html`<button className="btn primary" disabled=${busy} onClick=${() => save("relevo")}>${mode === "adjust" ? "Guardar" : "Confirmar: " + tm(from) + " → " + lastTxt + " manejó " + (other ? drvName(view, other) : "otro conductor")}</button>` : null}
+        <button className="btn" onClick=${() => { if (mode === "adjust") { setMode("view"); reset(); } else { setMode("adjust"); if (!valid && fromOpts.length) { setFrom(fromOpts[Math.floor(fromOpts.length / 2)][0]); setTo(toOpts[toOpts.length - 1][0]); setOther(""); } } }}>${mode === "adjust" ? "Cancelar" : done ? "Corregir" : valid ? "Ajustar tramo" : "Marcar un relevo a mano"}</button>
+        ${!done ? html`<button className="btn" disabled=${busy} onClick=${() => save("doble")}>No es relevo: hizo doble turno</button>
+        <button className="btn" disabled=${busy} onClick=${() => save("nose")}>No sé</button>` : null}
         ${msg ? html`<span className="small">${msg}</span>` : null}
       </div>
-      ${valid && !done ? html`<p className="small muted">Al confirmar, el tramo (${dur((to - from) / H)}, ${tramo.length} viaje${tramo.length === 1 ? "" : "s"}, ${n0(tramoKm)} km) pasa a <b>${B}</b> y ${A} queda con ${dur((from - j.s) / H)} de jornada antes del relevo. Solo cambia en los cálculos del add-in, no en MyGeotab.</p>` : null}
+      ${valid && !done ? html`<p className="small muted">Al confirmar, el tramo (${dur((to - from) / H)}, ${tramo.length} viaje${tramo.length === 1 ? "" : "s"}, ${n0(tramoKm)} km) pasa a <b>${B}</b> y ${A} queda con ${dur((from - js) / H)} de jornada antes del relevo. Solo cambia en los cálculos del add-in, no en MyGeotab.</p>` : null}
       <details className="ft-id-more"><summary>Ver llaves y viajes en detalle</summary>
         <${IdentKeys} view=${view} j=${j} D=${D} keys=${keys} from=${valid ? from : null} to=${valid ? to : null} hs=${hs} />
       </details>
@@ -1748,5 +1760,5 @@ ${restFrom != null && restFrom < j.s ? (() => { const g = GAP[restKind(j, fz)]; 
     </div>`;
   }
 
-  Object.assign(GI, { FatigueTab, FatigueSpark: Spark, FatigueAlerts, ALERT_ACTIONS });
+  Object.assign(GI, { FatigueTab, FatigueSpark: Spark, FatigueAlerts, ALERT_ACTIONS, IdentPanel });
 })(window.GI);
